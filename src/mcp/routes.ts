@@ -3,14 +3,15 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { bearerChallenge, personForAccessToken } from '../auth/mcp-oauth.js'
+import { bearerChallenge, MCP_PATH, personForAccessToken } from '../auth/mcp-oauth.js'
+import { readerKeys, verifyReaderToken } from '../auth/reader-token.js'
 import type { Config } from '../config.js'
 import { type ApiToken, verifyApiToken } from '../domain/api-tokens.js'
 import { findPersonByEmail, upsertEmailPerson } from '../domain/people.js'
 import { WRITE_METHODS } from '../domain/types.js'
 import { MAX_WRITE_BODY_CHARS, MAX_WRITE_CALLS, MAX_WRITE_LABEL_CHARS } from '../writes/calls.js'
 import { registerInitiativeTools } from './initiative-tools.js'
-import { onlyReads } from './only-reads.js'
+import { keepOnlyReads, onlyReads } from './only-reads.js'
 import {
   type Actor,
   assignRequestTool,
@@ -68,6 +69,7 @@ const FIELD_VALUES =
 
 export function createMcpServer(token: ApiToken, actor?: Actor): McpServer {
   const server = new McpServer({ name: 'propolis', version: '0.1.0' })
+  if (token.readsOnly) keepOnlyReads(server)
   server.registerTool(
     'create_request',
     {
@@ -419,11 +421,46 @@ function bearer(header: string | undefined): string | undefined {
   return match?.[1]
 }
 
+type ReaderAuth = (
+  authorization: string | undefined,
+) => Promise<{ token: ApiToken; actor?: Actor } | undefined>
+
+function readerAuth(config: Config, baseUrl: string): ReaderAuth {
+  if (!config.readers) return async () => undefined
+  const { issuer, keysUrl } = config.readers
+  const findKey = readerKeys(keysUrl)
+  return async (authorization) => {
+    const raw = bearer(authorization)
+    if (!raw) return undefined
+    const claims = await verifyReaderToken(raw, {
+      issuer,
+      audience: `${baseUrl}${MCP_PATH}`,
+      nowSeconds: Math.floor(Date.now() / 1000),
+      findKey,
+    })
+    const person = claims ? findPersonByEmail(claims.email) : undefined
+    if (!person) return undefined
+    return {
+      token: {
+        id: `reader:${person.id}`,
+        name: person.name,
+        personId: person.id,
+        readsOnly: true,
+        createdAt: person.createdAt,
+      },
+      actor: { personId: person.id, name: person.name },
+    }
+  }
+}
+
 export function mcpRoutes(config: Config): Hono {
   const app = new Hono()
-  const challenge = bearerChallenge((config.baseUrl ?? '').replace(/\/$/, ''))
+  const baseUrl = (config.baseUrl ?? '').replace(/\/$/, '')
+  const challenge = bearerChallenge(baseUrl)
+  const reader = readerAuth(config, baseUrl)
   app.all('*', async (c) => {
-    const auth = authenticate(c.req.header('authorization'), c.req.raw.headers)
+    const authorization = c.req.header('authorization')
+    const auth = authenticate(authorization, c.req.raw.headers) ?? (await reader(authorization))
     if (!auth) {
       return c.json({ jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized' }, id: null }, 401, {
         'www-authenticate': challenge,

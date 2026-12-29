@@ -20,6 +20,7 @@ Própolis reads its configuration from environment variables.
 | `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`                      | for Slack          | Bot token and Socket Mode app token.                                                             |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_TEAM_ID` | for Slack sign-in  | OAuth app for signing in with Slack.                                                             |
 | `MCP_SERVICE_TOKENS` | no | Comma list of shared tokens for `/mcp`. With one, the header `X-Propolis-Actor-Email` says which person acts. |
+| `READER_TOKEN_ISSUER`, `READER_TOKEN_KEYS_URL` | no | Issuer of short tokens that may read `/mcp` for a person, and the address of its public keys. See [Reading for a person](#reading-for-a-person). |
 | `COLMEIA_API_KEY` | no | Key for the read-only `/internal/colmeia` routes, sent in the `x-api-key` header. `users` lists the people who ever signed in, `work` lists what a person finished in a period, without restricted boards, and `requests` lists the open requests a person asked for on one board, with the name, the description and the form address of the board. Empty: the routes answer 401. |
 | `AGENT_SIGNATURE_HEADER_PREFIX`                           | no                 | Header prefix of the first webhook format, default `x-agent`. Standard Webhooks need no setting. |
 | `AGENT_ALLOWED_HOSTS`                                     | no                 | Comma list of the only hosts a board agent may call. See [Agent endpoint](#agent-endpoint).      |
@@ -81,6 +82,17 @@ Everyone who signs in reads and changes every board. A board that takes private 
 - **Initiatives** leave out a linked request, and the line of the history about it, for whoever cannot read it.
 
 A board is restricted only when it is created, through `BOOTSTRAP_FILE`. The settings page changes the members, but never opens a restricted board and never closes an open one, so nobody loses a board by mistake.
+
+## Reading for a person
+
+A person's MCP client signs in and gets a token of its own. A service that already knows who the person is, such as one that fills a widget on their phone, can read without that sign-in. Set `READER_TOKEN_ISSUER` and `READER_TOKEN_KEYS_URL`, and `/mcp` accepts a JWT signed with ES256 by a key of that address, with:
+
+- `iss` equal to `READER_TOKEN_ISSUER`, and `aud` equal to `<BASE_URL>/mcp`.
+- `sub` with the id of the person. One that starts with `agent:` is refused.
+- `email` of someone who already uses Própolis. Nobody is created.
+- `exp` in the future.
+
+Such a token sees what the person sees, restricted boards included, and gets only the tools that read. Every other tool does not exist for it.
 
 ## Agent endpoint
 

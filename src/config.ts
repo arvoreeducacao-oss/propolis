@@ -1,4 +1,5 @@
 import { type AuthProvider, parseAuthProviders } from './auth/providers.js'
+import type { ReaderIssuer } from './auth/reader-token.js'
 
 export interface Config {
   port: number
@@ -18,6 +19,7 @@ export interface Config {
   authProviders?: AuthProvider[]
   bootstrapFile?: string
   phoneNotices?: { url: string; tokenFile: string }
+  readers?: ReaderIssuer
 }
 
 function optional(name: string): string | undefined {
@@ -29,6 +31,12 @@ function phoneNotices(): Config['phoneNotices'] {
   const url = optional('PHONE_NOTICES_URL')
   const tokenFile = optional('PHONE_NOTICES_TOKEN_FILE')
   return url && tokenFile ? { url, tokenFile } : undefined
+}
+
+function readers(): Config['readers'] {
+  const issuer = optional('READER_TOKEN_ISSUER')
+  const keysUrl = optional('READER_TOKEN_KEYS_URL')
+  return issuer && keysUrl ? { issuer, keysUrl } : undefined
 }
 
 export function loadConfig(): Config {
@@ -51,5 +59,6 @@ export function loadConfig(): Config {
     authProviders: parseAuthProviders(process.env.AUTH_PROVIDERS),
     bootstrapFile: optional('BOOTSTRAP_FILE'),
     phoneNotices: phoneNotices(),
+    readers: readers(),
   }
 }
