@@ -69,9 +69,9 @@ describe('a token that reads for a person', () => {
     openTestDatabase()
     keys.mockClear()
     vi.stubGlobal('fetch', keys)
-    upsertEmailPerson({ email: 'rowan@northwind.test', name: 'Rowan Ito' })
+    const rowan = upsertEmailPerson({ email: 'rowan@northwind.test', name: 'Rowan Ito' })
     createBoard({ id: 'it', name: 'IT', prefix: 'IT-' })
-    createRequest({ boardId: 'it', title: 'Broken printer', origin: 'board' })
+    createRequest({ boardId: 'it', title: 'Broken printer', requesterId: rowan.id })
   })
 
   afterEach(() => vi.unstubAllGlobals())
