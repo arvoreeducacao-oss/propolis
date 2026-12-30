@@ -16,6 +16,7 @@ import {
   visibilityOf,
 } from '../domain/access.js'
 import { type ApiToken, issueApiToken, listApiTokens, revokeApiToken } from '../domain/api-tokens.js'
+import { decideApproval } from '../domain/approvals.js'
 import { fixedTitleOf, getBoard, listBoards, updateBoard } from '../domain/boards.js'
 import { DATE_FORMAT_HINT, isDateValue } from '../domain/dates.js'
 import { fieldApplies, listIssueTexts, MAX_FIELD_LENGTH } from '../domain/field-rules.js'
@@ -43,6 +44,7 @@ import { slackFileStore, type UploadedImage } from '../slack/files.js'
 import { react, requestReactions, takesReactions } from '../slack/reactions.js'
 import { initiativeRoutes } from './initiatives-api.js'
 import {
+  approvalDecisionSchema,
   boardPatchSchema,
   boardSettingsSchema,
   createRequestSchema,
@@ -457,7 +459,8 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
     const request = readableRequest(c.req.param('id'), c.get('person'))
     const activity = request && getActivity(request.id, Number(c.req.param('activityId')))
     const attachments =
-      activity?.kind === 'message' && Array.isArray(activity.data.attachments)
+      (activity?.kind === 'message' || activity?.kind === 'approval_requested') &&
+      Array.isArray(activity.data.attachments)
         ? (activity.data.attachments as Attachment[])
         : []
     return serveImage(c, request, attachments[Number(c.req.param('index'))])
@@ -515,6 +518,25 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
         actorId: person.id,
       }),
     )
+  })
+
+  api.post('/requests/:id/approvals/:approvalId', async (c) => {
+    const person = c.get('person')
+    const request = readableRequest(c.req.param('id'), person)
+    if (!request) return c.json({ error: 'request_not_found' }, 404)
+    const parsed = parse(approvalDecisionSchema, await readJson(c))
+    if (!parsed.ok) return c.json({ error: 'invalid_decision', issues: parsed.issues }, 400)
+    const outcome = decideApproval({
+      requestId: request.id,
+      approvalId: c.req.param('approvalId'),
+      actorId: person.id,
+      decision: parsed.data.decision,
+      origin: 'board',
+    })
+    if (outcome.result === 'not_found') return c.json({ error: 'approval_not_found' }, 404)
+    if (outcome.result === 'not_allowed') return c.json({ error: 'not_the_approver' }, 403)
+    if (outcome.result !== 'decided') return c.json({ error: outcome.result }, 409)
+    return c.json({ status: outcome.approval.status })
   })
 
   api.post('/requests/:id/owner', async (c) => {

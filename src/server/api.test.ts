@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../config.js'
 import { openTestDatabase } from '../db/test-database.js'
+import { findApproval, requestApproval } from '../domain/approvals.js'
 import { createBoard, defaultSettings, updateBoard } from '../domain/boards.js'
 import { clearRequestEventListeners } from '../domain/events.js'
 import { createSession, upsertSlackPerson } from '../domain/people.js'
-import { createRequest, getRequest, listActivities } from '../domain/requests.js'
+import { assignOwner, createRequest, getRequest, listActivities } from '../domain/requests.js'
 import type { BoardSettings } from '../domain/types.js'
 import { createDirectory, setSlackDirectory } from '../slack/directory.js'
 import { type SlackFileStore, setSlackFileStore } from '../slack/files.js'
@@ -408,6 +409,27 @@ describe('api', () => {
       fields: { product: 'mobile' },
     })
     expect((await call('/requests/REQ-1', { method: 'PATCH', body: { type: 'nope' } })).status).toBe(400)
+  })
+
+  it('takes the decision of an approval from the approver, once', async () => {
+    updateBoard('tech', {
+      settings: { ...settings, rotation: [{ personId: me.id }, { personId: other.id }] },
+    })
+    createRequest({ boardId: 'tech', title: 'The list jumps', requesterId: other.id })
+    const ask = (ownerId: string) => {
+      assignOwner({ requestId: 'REQ-1', ownerId })
+      return requestApproval({ requestId: 'REQ-1', title: 'Publish?', text: 'Stays.', requestedBy: 'bot' })
+    }
+    const decide = (approvalId: string, decision: string) =>
+      call(`/requests/REQ-1/approvals/${approvalId}`, { method: 'POST', body: { decision } })
+    const theirs = ask(other.id)
+    expect((await decide(theirs.approvalId, 'approved')).status).toBe(403)
+    const mine = ask(me.id)
+    expect((await decide(mine.approvalId, 'maybe')).status).toBe(400)
+    expect((await decide('ghost', 'approved')).status).toBe(404)
+    expect(await (await decide(mine.approvalId, 'declined')).json()).toEqual({ status: 'declined' })
+    expect((await decide(mine.approvalId, 'approved')).status).toBe(409)
+    expect(findApproval('REQ-1', mine.approvalId)).toMatchObject({ status: 'declined', decidedBy: me.id })
   })
 
   it('moves a request to another board', async () => {

@@ -1,3 +1,4 @@
+import type { Attachment } from './domain/types.js'
 import type { WriteProposal } from './writes/proposals.js'
 
 export interface NudgeItem {
@@ -32,6 +33,9 @@ export interface ApprovalNotice {
   text: string
   linkUrl?: string
   linkLabel?: string
+  approveLabel?: string
+  attachments?: Attachment[]
+  missingPictures?: string[]
 }
 
 export interface Notifier {
@@ -39,6 +43,7 @@ export interface Notifier {
   postToRequestThread(requestId: string, text: string): Promise<void>
   sendNudge?(personId: string, text: string, items: NudgeItem[]): Promise<void>
   sendApproval?(personId: string, notice: ApprovalNotice): Promise<boolean>
+  uploadApprovalPictures?(notice: ApprovalNotice, files: ThreadFile[]): Promise<ThreadUpload[]>
   postToChannel(post: ChannelPost): Promise<string | undefined>
   threadLink(requestId: string): Promise<string | undefined>
   uploadToRequestThread?(requestId: string, files: ThreadFile[]): Promise<ThreadUpload[]>

@@ -46,11 +46,11 @@ export interface ApprovalMessages {
   heading(requestId: string): string
   approve: string
   decline: string
-  confirmTitle: string
+  confirmTitle(label: string): string
   confirmText: string
-  confirmApprove: string
   confirmCancel: string
   open: string
+  withoutPictures(labels: string[]): string
   threadHeading(requestId: string): string
   askApprover(mention: string): string
   approvedByYou(time: string): string
@@ -173,11 +173,11 @@ const english: Messages = {
     heading: (requestId) => `${requestId} needs your approval`,
     approve: 'Approve',
     decline: 'Decline',
-    confirmTitle: 'Approve?',
+    confirmTitle: (label) => `${label}?`,
     confirmText: 'The agent goes ahead with what this card describes as soon as you approve.',
-    confirmApprove: 'Approve',
     confirmCancel: 'Cancel',
     open: 'Open the request',
+    withoutPictures: (labels) => `The agent could not send this picture: ${labels.join(', ')}`,
     threadHeading: (requestId) => `${requestId} needs an approval`,
     askApprover: (mention) => `${mention}, only you can approve or decline this.`,
     approvedByYou: (time) => `:white_check_mark: Approved by you at ${time}`,
@@ -263,11 +263,11 @@ const portuguese: Messages = {
     heading: (requestId) => `${requestId} precisa da sua aprovação`,
     approve: 'Aprovar',
     decline: 'Recusar',
-    confirmTitle: 'Aprovar?',
+    confirmTitle: (label) => `${label}?`,
     confirmText: 'O agente segue com o que este cartão descreve assim que você aprovar.',
-    confirmApprove: 'Aprovar',
     confirmCancel: 'Cancelar',
     open: 'Abrir o pedido',
+    withoutPictures: (labels) => `O agente não conseguiu mandar este print: ${labels.join(', ')}`,
     threadHeading: (requestId) => `${requestId} precisa de uma aprovação`,
     askApprover: (mention) => `${mention}, só você pode aprovar ou recusar.`,
     approvedByYou: (time) => `:white_check_mark: Aprovado por você às ${time}`,

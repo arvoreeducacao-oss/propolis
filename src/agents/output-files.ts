@@ -45,7 +45,7 @@ export function outputFileUrl(agent: BoardAgent, responseId: string, fileId: str
   return `${responsesUrl(agent.endpoint)}/${encodeURIComponent(responseId)}/files/${encodeURIComponent(fileId)}/content`
 }
 
-async function downloadOutputFile(
+export async function downloadOutputFile(
   agent: BoardAgent,
   responseId: string,
   citation: FileCitation,

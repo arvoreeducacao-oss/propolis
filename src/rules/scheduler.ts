@@ -1,3 +1,4 @@
+import { sweepWaitingApprovals } from '../agents/approval-pictures.js'
 import type { Config } from '../config.js'
 import { isRestricted } from '../domain/access.js'
 import { listBoards, postsSlackNotices } from '../domain/boards.js'
@@ -147,6 +148,7 @@ async function runStillNeeded(board: Board, now: Date): Promise<void> {
 
 export async function runRulesTick(now: Date = new Date(), baseUrl = ''): Promise<void> {
   await sweepWriteProposals(now).catch((error: unknown) => console.error('write sweep failed', error))
+  await sweepWaitingApprovals(now).catch((error: unknown) => console.error('approval sweep failed', error))
   for (const board of listBoards()) {
     await runHandoffDigest(board, baseUrl, now).catch((error: unknown) =>
       console.error(`handoff digest failed on board ${board.id}`, error),

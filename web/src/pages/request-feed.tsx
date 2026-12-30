@@ -45,10 +45,12 @@ export function RequestFeed({
   request,
   board,
   activities,
+  shownAbove,
 }: {
   request: Request
   board: Board | undefined
   activities: Activity[]
+  shownAbove: Activity[]
 }) {
   const { t, plural, locale } = useI18n()
   const { personById } = useAppData()
@@ -118,6 +120,9 @@ export function RequestFeed({
         })
       }
       case 'approval_decided':
+        if (activityText(activity, 'decision') === 'returned') {
+          return t('ev.approvalReturned', { title: activityText(activity, 'title') ?? '' })
+        }
         return t(activityText(activity, 'decision') === 'approved' ? 'ev.approved' : 'ev.declined', {
           actor,
           title: activityText(activity, 'title') ?? '',
@@ -282,6 +287,17 @@ export function RequestFeed({
                     <span className="event-dot" />
                     <span>{eventText(activity)}</span>
                     {time(activity)}
+                    {activity.kind === 'approval_requested' &&
+                    Array.isArray(activity.data.attachments) &&
+                    !shownAbove.includes(activity) ? (
+                      <div className="event-pictures">
+                        <Attachments
+                          files={activity.data.attachments as Attachment[]}
+                          base={`${base}/messages/${activity.id}/attachments`}
+                          captions
+                        />
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

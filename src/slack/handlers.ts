@@ -1,5 +1,6 @@
 import { fileDetail } from '../agents/attachments.js'
 import { intakeTriageApplies, triageIntake } from '../agents/triage.js'
+import { findApproval, rememberApprovalCard } from '../domain/approvals.js'
 import {
   boardsWithDirectMessages,
   directMessageChannel,
@@ -28,11 +29,11 @@ import {
   setActivitySlackTs,
 } from '../domain/requests.js'
 import type { Activity, Attachment, Board, Request, RequestEvent, UnreadableFile } from '../domain/types.js'
-import type { Notifier, NudgeItem } from '../notify.js'
+import type { ApprovalNotice, Notifier, NudgeItem } from '../notify.js'
 import { messages as ruleMessages } from '../rules/i18n.js'
 import type { WriteProposal } from '../writes/proposals.js'
 import { type PostInput, SLACK_MARKDOWN_LIMIT, type SlackApi } from './api.js'
-import { approvalCard } from './approval-card.js'
+import { approvalCard, decisionTime } from './approval-card.js'
 import { boardBotToken } from './board-app.js'
 import { cardImages, requestCard } from './card.js'
 import { slackDirectory } from './directory.js'
@@ -154,6 +155,7 @@ export function nudgeBlocks(text: string, items: NudgeItem[]): Record<string, un
 const MIRRORED_ORIGINS = new Set<Activity['origin']>(['board', 'agent', 'api'])
 const DIRECT_MESSAGE_ORIGIN = 'slack-dm'
 const MAX_FORWARDED_FILE_BYTES = 50 * 1024 * 1024
+const PICTURE_NOT_READY = /invalid_blocks|slack_file/
 const CARD_IMAGE_WAITS = [2000, 4000, 8000, 16000]
 const FILE_INFO_WAITS = [1000, 3000, 6000]
 
@@ -860,6 +862,7 @@ export function createHandlers(deps: HandlerDeps) {
     if (event.name === 'request.created') await announceCreated(event)
     else if (event.name === 'request.commented') await mirrorComment(event)
     else if (event.name === 'request.closed') await mirrorClosed(event)
+    else if (event.name === 'request.approval_decided') await mirrorDecision(event)
   }
 
   function writeCardOf(proposal: WriteProposal) {
@@ -874,6 +877,71 @@ export function createHandlers(deps: HandlerDeps) {
       messages: messages.writes,
     })
     return { request, card, token: senderFor(board.id).token, sender: senderFor(board.id) }
+  }
+
+  function approvalThread(request: Request): Request['slack'] {
+    return getBoard(request.boardId)?.settings.rules?.approvalsInThread === true ? request.slack : undefined
+  }
+
+  async function postApprovalCard(
+    notice: ApprovalNotice,
+    approverSlackId: string | undefined,
+    place: Omit<PostInput, 'text' | 'blocks'>,
+  ): Promise<boolean> {
+    const post = async (shown: ApprovalNotice) => {
+      const card = approvalCard({
+        notice: shown,
+        baseUrl,
+        messages: messages.approval,
+        ...(approverSlackId ? { approverSlackId } : {}),
+      })
+      const ts = await api.postMessage({ ...place, text: card.text, blocks: card.blocks })
+      if (ts) rememberApprovalCard(notice, { channel: place.channel, ts })
+      return Boolean(ts)
+    }
+    if (!notice.attachments?.length) return post(notice)
+    let failure = ''
+    for (const wait of deps.cardImageWaits ?? CARD_IMAGE_WAITS) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      try {
+        return await post(notice)
+      } catch (error) {
+        failure = errorText(error)
+        if (!PICTURE_NOT_READY.test(failure)) throw error
+      }
+    }
+    console.error('could not show the pictures in the approval card', failure)
+    return post({
+      ...notice,
+      attachments: [],
+      missingPictures: [
+        ...(notice.missingPictures ?? []),
+        ...notice.attachments.map((picture) => picture.name),
+      ],
+    })
+  }
+
+  async function mirrorDecision(event: RequestEvent): Promise<void> {
+    const { activity, request } = event
+    if (activity?.origin !== 'board' || !api.updateMessage) return
+    const approval = findApproval(request.id, String(activity.data.approvalId ?? ''))
+    if (!approval?.card || (approval.status !== 'approved' && approval.status !== 'declined')) return
+    const inThread = approvalThread(request) !== undefined
+    const approverSlackId = inThread ? getPerson(approval.approverId)?.slackUserId : undefined
+    const timeZone = getBoard(request.boardId)?.settings.rules.timeZone ?? 'UTC'
+    const card = approvalCard({
+      notice: approval,
+      baseUrl,
+      messages: messages.approval,
+      ...(approverSlackId ? { approverSlackId } : {}),
+      decided: { decision: approval.status, time: decisionTime(new Date(activity.at), timeZone) },
+    })
+    await api.updateMessage({
+      ...approval.card,
+      text: card.text,
+      blocks: card.blocks,
+      ...(inThread ? senderFor(request.boardId) : {}),
+    })
   }
 
   const notifier: Notifier = {
@@ -908,36 +976,27 @@ export function createHandlers(deps: HandlerDeps) {
       const channel = await api.openDirectMessage(person.slackUserId)
       if (channel) await api.postMessage({ channel, text })
     },
+    async uploadApprovalPictures(notice, files) {
+      const request = getRequest(notice.requestId)
+      const token = request && approvalThread(request) ? senderFor(request.boardId).token : undefined
+      return api.uploadFiles({ files, ...(token ? { token } : {}) })
+    },
     async sendApproval(personId, notice) {
       const person = getPerson(personId)
       if (!person?.slackUserId) return false
       const request = getRequest(notice.requestId)
-      const thread =
-        request && getBoard(request.boardId)?.settings.rules?.approvalsInThread === true
-          ? request.slack
-          : undefined
+      const thread = request && approvalThread(request)
       if (request && thread) {
         await pending.wait(request.id)
-        const card = approvalCard({
-          notice,
-          baseUrl,
-          messages: messages.approval,
-          approverSlackId: person.slackUserId,
-        })
-        const ts = await api.postMessage({
+        return postApprovalCard(notice, person.slackUserId, {
           channel: thread.channel,
           threadTs: thread.threadTs,
-          text: card.text,
-          blocks: card.blocks,
           ...senderFor(request.boardId),
         })
-        return Boolean(ts)
       }
       const channel = await api.openDirectMessage(person.slackUserId)
       if (!channel) return false
-      const card = approvalCard({ notice, baseUrl, messages: messages.approval })
-      const ts = await api.postMessage({ channel, text: card.text, blocks: card.blocks })
-      return Boolean(ts)
+      return postApprovalCard(notice, undefined, { channel })
     },
     async sendNudge(personId, text, items) {
       const person = getPerson(personId)

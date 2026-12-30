@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { openTestDatabase } from '../db/test-database.js'
-import { createBoard, updateBoard } from '../domain/boards.js'
+import { decideApproval, requestApproval } from '../domain/approvals.js'
+import { createBoard, defaultSettings, updateBoard } from '../domain/boards.js'
 import { clearRequestEventListeners, onRequestEvent } from '../domain/events.js'
 import { getPerson, upsertSlackPerson } from '../domain/people.js'
 import {
@@ -74,7 +75,7 @@ describe('slack handlers', () => {
       messages: messagesFor('en'),
     })
     onRequestEvent(handlers.onRequestEvent)
-    return { handlers, posts, uploads }
+    return { api, handlers, posts, uploads }
   }
 
   it('creates a request from a channel message and confirms in the thread', async () => {
@@ -640,6 +641,96 @@ describe('slack handlers', () => {
     ).toBe(false)
   })
 
+  it('shows the pictures of an approval above its buttons, and tries again while Slack prepares them', async () => {
+    const fake = fakeApi()
+    let attempts = 0
+    const handlers = createHandlers({
+      api: {
+        ...fake.api,
+        async postMessage(input) {
+          attempts += 1
+          if (attempts === 1) throw new Error('An API error occurred: invalid_blocks')
+          return fake.api.postMessage(input)
+        },
+      },
+      baseUrl: 'https://propolis.example.com',
+      messages: messagesFor('pt-BR'),
+      cardImageWaits: [0, 0],
+    })
+    upsertSlackPerson({ slackUserId: 'U0000000004', name: 'Dora' })
+    const notice = {
+      requestId: 'REQ-7',
+      approvalId: 'approval-1',
+      title: 'Subir a lista mais alta?',
+      text: 'A lista mostra seis linhas.',
+      approveLabel: 'Subir',
+      attachments: [
+        { name: 'Antes', url: 'https://files.slack.com/files-pri/T1-F1/before.png', mimetype: 'image/png' },
+        { name: 'Depois', url: 'https://files.slack.com/files-pri/T1-F2/after.png', mimetype: 'image/png' },
+      ],
+    }
+    expect(await handlers.notifier.sendApproval?.('slack:U0000000004', notice)).toBe(true)
+    expect(fake.posts).toHaveLength(1)
+    const blocks = fake.posts[0]?.blocks as Record<string, unknown>[]
+    expect(blocks.filter((block) => block.type === 'image')).toEqual([
+      {
+        type: 'image',
+        slack_file: { url: 'https://files.slack.com/files-pri/T1-F1/before.png' },
+        alt_text: 'Antes',
+        title: { type: 'plain_text', text: 'Antes' },
+      },
+      {
+        type: 'image',
+        slack_file: { url: 'https://files.slack.com/files-pri/T1-F2/after.png' },
+        alt_text: 'Depois',
+        title: { type: 'plain_text', text: 'Depois' },
+      },
+    ])
+    expect(blocks.at(-1)).toMatchObject({
+      type: 'actions',
+      elements: [
+        { text: { text: 'Subir' }, confirm: { title: { text: 'Subir?' }, confirm: { text: 'Subir' } } },
+        { text: { text: 'Recusar' } },
+      ],
+    })
+  })
+
+  it('sends the approval without the pictures, and says so, when Slack never takes them', async () => {
+    const fake = fakeApi()
+    const handlers = createHandlers({
+      api: {
+        ...fake.api,
+        async postMessage(input) {
+          if (JSON.stringify(input.blocks).includes('slack_file')) throw new Error('invalid_blocks')
+          return fake.api.postMessage(input)
+        },
+      },
+      baseUrl: 'https://propolis.example.com',
+      messages: messagesFor('en'),
+      cardImageWaits: [0, 0],
+    })
+    upsertSlackPerson({ slackUserId: 'U0000000004', name: 'Dora' })
+    const sent = await handlers.notifier.sendApproval?.('slack:U0000000004', {
+      requestId: 'REQ-7',
+      approvalId: 'approval-1',
+      title: 't',
+      text: 'x',
+      attachments: [{ name: 'Before', url: 'https://files.slack.com/files-pri/T1-F1/before.png' }],
+    })
+    expect(sent).toBe(true)
+    expect(JSON.stringify(fake.posts[0]?.blocks)).toContain('could not send this picture: Before')
+  })
+
+  it('uploads the pictures of an approval without sharing them in a channel', async () => {
+    const { handlers, uploads } = setup()
+    const files = [{ name: 'before.png', data: new Uint8Array([1]) }]
+    await handlers.notifier.uploadApprovalPictures?.(
+      { requestId: 'REQ-7', approvalId: 'approval-1', title: 't', text: 'x' },
+      files,
+    )
+    expect(uploads).toEqual([{ files }])
+  })
+
   it('posts the approval card in the request thread, naming the approver, when the board asks for it', async () => {
     updateBoard('tech', {
       settings: {
@@ -689,6 +780,43 @@ describe('slack handlers', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0]?.channel).toBe('D-U0000000004')
     expect(posts[0]?.text).not.toContain('<@U0000000004>')
+  })
+
+  it('puts a decision taken on the board in the card, in place of the buttons', async () => {
+    updateBoard('tech', {
+      settings: {
+        ...defaultSettings(),
+        inputs: { slackChannelId: 'C0000000001', slackDirectMessages: true },
+        rotation: [{ personId: 'slack:U0000000004' }],
+      },
+    })
+    const { api, handlers } = setup()
+    const updates: (PostInput & { ts: string })[] = []
+    api.updateMessage = async (input) => {
+      updates.push(input)
+    }
+    const owner = upsertSlackPerson({ slackUserId: 'U0000000004', name: 'Dora' })
+    createRequest({ boardId: 'tech', title: 'The list jumps', requesterId: 'slack:U1', ownerId: owner.id })
+    const decide = async (origin: 'slack' | 'board') => {
+      const approval = requestApproval({
+        requestId: 'REQ-1',
+        title: 'Publish it?',
+        text: 'The list stays in place.',
+        requestedBy: 'connector',
+      })
+      await handlers.notifier.sendApproval?.(owner.id, approval)
+      const { approvalId } = approval
+      decideApproval({ requestId: 'REQ-1', approvalId, actorId: owner.id, decision: 'declined', origin })
+      await flush()
+    }
+    await decide('slack')
+    expect(updates).toEqual([])
+    await decide('board')
+    expect(updates).toHaveLength(1)
+    expect(updates[0]).toMatchObject({ channel: 'D-U0000000004', ts: expect.stringMatching(/^9000\./) })
+    const blocks = JSON.stringify(updates[0]?.blocks)
+    expect(blocks).toContain('Declined by you')
+    expect(blocks).not.toContain('propolis_approval_approve')
   })
 
   it('posts a card in the board channel for a request born on the board and binds it as the thread', async () => {

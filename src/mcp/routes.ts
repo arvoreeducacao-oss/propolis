@@ -305,6 +305,29 @@ export function createMcpServer(token: ApiToken, actor?: Actor): McpServer {
         text: z.string().min(1).max(3000).describe('What happens after approval, in plain text'),
         link_url: z.string().url().optional().describe('An https link with the details'),
         link_label: z.string().min(1).max(60).optional().describe('Label of the link'),
+        approve_label: z
+          .string()
+          .min(1)
+          .max(30)
+          .optional()
+          .describe('Text of the approve button, when a word says better what happens, such as Publish'),
+        pictures: z
+          .array(
+            z.object({
+              file: z
+                .string()
+                .min(1)
+                .max(200)
+                .describe('Name of a file you saved as an output, such as before.png'),
+              label: z.string().min(1).max(60).describe('Title over the picture, such as Before'),
+            }),
+          )
+          .min(1)
+          .max(6)
+          .optional()
+          .describe(
+            'Pictures the card shows, in this order. Save them as outputs in this turn or in an earlier turn of this request; the newest file with each name is used. The card goes out when your turn ends.',
+          ),
         subject: z
           .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
           .optional()
@@ -318,7 +341,7 @@ export function createMcpServer(token: ApiToken, actor?: Actor): McpServer {
     {
       ...onlyReads(token),
       description:
-        'Read one approval of a request: pending, approved or declined, who asked, who decided and when.',
+        'Read one approval of a request: pending, approved, declined or returned (its pictures were missing, so the owner never got the card), who asked, who decided and when.',
       inputSchema: {
         id: z.string().describe('Request id'),
         approval_id: z.string().describe('The approval_id returned by request_approval'),

@@ -11,6 +11,7 @@ export const DECLINE_ACTION = 'propolis_approval_decline'
 const SECTION_LIMIT = 3000
 const HEADER_LIMIT = 150
 const BUTTON_TEXT_LIMIT = 75
+const CONFIRM_LABEL_LIMIT = 30
 
 export interface ApprovalButtonValue {
   requestId: string
@@ -86,6 +87,19 @@ export function approvalCard(input: {
     },
     { type: 'section', text: { type: 'mrkdwn', text: cut(escapeSlackText(notice.text), SECTION_LIMIT) } },
   )
+  for (const picture of notice.attachments ?? []) {
+    const label = cut(picture.name, HEADER_LIMIT)
+    blocks.push({
+      type: 'image',
+      slack_file: { url: picture.url },
+      alt_text: label,
+      title: { type: 'plain_text', text: label },
+    })
+  }
+  if (notice.missingPictures?.length) {
+    const line = escapeSlackText(messages.withoutPictures(notice.missingPictures))
+    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: line }] })
+  }
   if (notice.linkUrl) {
     const label = escapeSlackText(notice.linkLabel ?? notice.linkUrl)
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `<${notice.linkUrl}|${label}>` } })
@@ -108,6 +122,7 @@ export function approvalCard(input: {
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: line }] })
   } else {
     const value = approvalButtonValue(notice, Boolean(approver))
+    const approve = notice.approveLabel ?? messages.approve
     blocks.push({
       type: 'actions',
       block_id: `approval:${notice.approvalId}`,
@@ -116,12 +131,12 @@ export function approvalCard(input: {
           type: 'button',
           action_id: APPROVE_ACTION,
           style: 'primary',
-          text: { type: 'plain_text', text: cut(messages.approve, BUTTON_TEXT_LIMIT), emoji: true },
+          text: { type: 'plain_text', text: cut(approve, BUTTON_TEXT_LIMIT), emoji: true },
           value,
           confirm: {
-            title: { type: 'plain_text', text: messages.confirmTitle },
+            title: { type: 'plain_text', text: messages.confirmTitle(cut(approve, CONFIRM_LABEL_LIMIT)) },
             text: { type: 'plain_text', text: messages.confirmText },
-            confirm: { type: 'plain_text', text: messages.confirmApprove },
+            confirm: { type: 'plain_text', text: cut(approve, CONFIRM_LABEL_LIMIT) },
             deny: { type: 'plain_text', text: messages.confirmCancel },
           },
         },
