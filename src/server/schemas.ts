@@ -466,6 +466,8 @@ export const stageSchema = z.object({
   resolution: z.enum(RESOLUTIONS).optional(),
 })
 
+export const approvalDecisionSchema = z.object({ decision: z.enum(['approved', 'declined']) })
+
 export const ownerSchema = z.object({ ownerId: z.string().min(1).nullable() })
 
 export const patchRequestSchema = z.object({

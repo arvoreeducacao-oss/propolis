@@ -11,7 +11,15 @@ function isImage(file: Attachment): boolean {
   return IMAGE_EXTENSIONS.has(file.name.split('.').pop()?.toLowerCase() ?? '')
 }
 
-export function Attachments({ files, base }: { files: Attachment[]; base: string }) {
+export function Attachments({
+  files,
+  base,
+  captions = false,
+}: {
+  files: Attachment[]
+  base: string
+  captions?: boolean
+}) {
   const [broken, setBroken] = useState<number[]>([])
   if (files.length === 0) return null
   const listed = files.map((file, index) => ({ ...file, index }))
@@ -29,6 +37,7 @@ export function Attachments({ files, base }: { files: Attachment[]; base: string
                 loading="lazy"
                 onError={() => setBroken((current) => [...current, image.index])}
               />
+              {captions ? <span className="thumb-caption">{image.name}</span> : null}
             </a>
           ))}
         </div>

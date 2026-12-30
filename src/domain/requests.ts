@@ -558,6 +558,17 @@ export function bindSlackThread(requestId: string, slack: SlackThread): Request 
   return next
 }
 
+export function patchActivityData(activityId: number, patch: Record<string, unknown>): void {
+  const row = database().prepare('SELECT data FROM activities WHERE id = ?').get(activityId) as
+    | { data: string }
+    | undefined
+  if (!row) return
+  const data = JSON.parse(row.data) as Record<string, unknown>
+  database()
+    .prepare('UPDATE activities SET data = ? WHERE id = ?')
+    .run(JSON.stringify({ ...data, ...patch }), activityId)
+}
+
 export function setActivityAttachments(activityId: number, attachments: Attachment[]): void {
   const row = database().prepare('SELECT data FROM activities WHERE id = ?').get(activityId) as
     | { data: string }

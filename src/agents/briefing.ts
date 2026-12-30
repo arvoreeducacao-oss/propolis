@@ -51,6 +51,15 @@ function activityLines(event: RequestEvent): string[] {
       `Owner change: ${personName(data.from as string | undefined)} -> ${personName(data.to as string | undefined)}`,
     ]
   }
+  if (event.name === 'request.approval_decided' && data.decision === 'returned') {
+    const missing = Array.isArray(data.missing) ? data.missing.join(', ') : ''
+    return [
+      `Approval ${String(data.approvalId ?? '')}: ${String(data.title ?? '')}`,
+      `Decision: none. The card was not sent to the owner, because these pictures were not among the files you saved: ${missing}`,
+      'What to do: save the pictures with these names as outputs, and ask for the approval again in the same turn.',
+      `Subject: ${JSON.stringify(data.subject ?? {})}`,
+    ]
+  }
   if (event.name === 'request.approval_decided') {
     const decision = data.decision === 'approved' ? 'approved' : 'declined'
     return [

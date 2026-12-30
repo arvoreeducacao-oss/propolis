@@ -1,12 +1,15 @@
+import { isPictureName } from '../agents/approval-pictures.js'
 import { replyRuleIssue } from '../agents/reply-rules.js'
 import { isRestricted, managesBoard, visibilityOf } from '../domain/access.js'
 import type { ApiToken } from '../domain/api-tokens.js'
 import {
   type Approval,
   ApprovalError,
+  type ApprovalPicture,
   type ApprovalSubject,
   findApproval,
   requestApproval,
+  waitsForPictures,
 } from '../domain/approvals.js'
 import { getBoard, listBoards } from '../domain/boards.js'
 import { DATE_FORMAT_HINT, isDateValue } from '../domain/dates.js'
@@ -594,10 +597,20 @@ export async function requestApprovalTool(
     text: string
     link_url?: string
     link_label?: string
+    approve_label?: string
+    pictures?: ApprovalPicture[]
     subject?: ApprovalSubject
   },
 ): Promise<Record<string, unknown>> {
   const request = requireRequest(token, input.id)
+  if (input.pictures?.length) {
+    const agent = getBoard(request.boardId)?.settings.agent
+    if (!agent?.enabled || !agent.model) {
+      throw new ToolError('pictures need a board agent on Open Responses, because they come from its files')
+    }
+    const refused = input.pictures.find(({ file }) => !isPictureName(file))
+    if (refused) throw new ToolError(`${refused.file} is not a png, jpg or gif picture`)
+  }
   if (input.link_url && !/^https:\/\//.test(input.link_url))
     throw new ToolError('link_url must be an https address')
   if (input.subject && JSON.stringify(input.subject).length > MAX_SUBJECT_LENGTH) {
@@ -612,12 +625,25 @@ export async function requestApprovalTool(
       text: input.text,
       linkUrl: input.link_url,
       linkLabel: input.link_label,
+      approveLabel: input.approve_label,
+      pictures: input.pictures,
       subject: input.subject,
       requestedBy: token.name,
     })
   } catch (error) {
     if (error instanceof ApprovalError) throw new ToolError(error.message)
     throw error
+  }
+  if (waitsForPictures(approval)) {
+    return {
+      id: request.id,
+      approval_id: approval.approvalId,
+      status: approval.status,
+      approver: personSummary(approval.approverId),
+      notified: false,
+      waits_for_pictures: true,
+      note: 'The card goes to the owner with the pictures when your turn ends. If a picture is not among the files you saved, the approval comes back to you as returned.',
+    }
   }
   const notified = await sendApproval(approval.approverId, approval).catch((error: unknown) => {
     console.error('could not send the approval card', error instanceof Error ? error.message : error)

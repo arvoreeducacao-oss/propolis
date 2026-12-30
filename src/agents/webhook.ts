@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { Config } from '../config.js'
 import { database } from '../db/database.js'
+import { approvalsWaitingForPictures } from '../domain/approvals.js'
 import { getBoard } from '../domain/boards.js'
 import {
   addInternalNote,
@@ -14,14 +15,14 @@ import {
 import type { Activity, Board, BoardAgent, Request as BoardRequest } from '../domain/types.js'
 import { reportAgentFailure } from '../rules/notices.js'
 import { readSecretEnv } from '../secret-env.js'
-import { responsesUrl } from './dispatcher.js'
+import { sendWaitingApprovals } from './approval-pictures.js'
 import { agentFetch } from './endpoint-guard.js'
 import { type FileCitation, fileCitations, publishAgentFiles } from './output-files.js'
+import { type AgentResponse, RESPONSE_MARK, readResponse } from './responses.js'
 
 const MAX_AGE_SECONDS = 300
 const MAX_FUTURE_SECONDS = 60
 const DEFAULT_PREFIX = 'x-agent'
-const RESPONSE_TIMEOUT_MS = 10_000
 
 const answerSchema = z.object({
   event: z.enum(['answer.done', 'answer.failed']),
@@ -37,31 +38,10 @@ const standardEventSchema = z.object({
   data: z.object({ id: z.string().optional() }).passthrough().nullish(),
 })
 
-const responseSchema = z.object({
-  id: z.string(),
-  status: z.string(),
-  created_at: z.number().nullish(),
-  output: z
-    .array(
-      z
-        .object({
-          type: z.string(),
-          content: z
-            .array(z.object({ type: z.string(), text: z.string().optional() }).passthrough())
-            .optional(),
-        })
-        .passthrough(),
-    )
-    .nullish(),
-  error: z.object({ message: z.string().nullish() }).passthrough().nullish(),
-  metadata: z.record(z.string(), z.string()).nullish(),
-})
-
-type AgentResponse = z.infer<typeof responseSchema>
-
 export interface AgentWebhookOptions {
   fetchImpl?: typeof fetch
   onFilesPublished?: (work: Promise<number>) => void
+  onApprovalsSent?: (work: Promise<void>) => void
 }
 
 type Verdict = 'ok' | 'bad_signature' | 'stale'
@@ -250,34 +230,13 @@ function outputText(response: AgentResponse): string {
     .trim()
 }
 
-async function readResponse(
-  agent: BoardAgent,
-  responseId: string,
-  fetchImpl: typeof fetch,
-): Promise<AgentResponse | undefined> {
-  const url = `${responsesUrl(agent.endpoint)}/${encodeURIComponent(responseId)}`
-  const token = readSecretEnv('agent', agent.tokenEnv)
-  try {
-    const answer = await fetchImpl(url, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-      redirect: 'error',
-      signal: AbortSignal.timeout(RESPONSE_TIMEOUT_MS),
-    })
-    if (!answer.ok) return undefined
-    const parsed = responseSchema.safeParse(await answer.json())
-    return parsed.success && parsed.data.id === responseId ? parsed.data : undefined
-  } catch {
-    return undefined
-  }
-}
-
 async function standardAnswer(
   c: Context,
   config: Config,
   board: Board,
   agent: BoardAgent,
   rawBody: string,
-  options: { fetchImpl: typeof fetch; onFilesPublished?: (work: Promise<number>) => void },
+  options: AgentWebhookOptions & { fetchImpl: typeof fetch },
 ): Promise<Response> {
   const { fetchImpl } = options
   let event: z.infer<typeof standardEventSchema>
@@ -301,11 +260,23 @@ async function standardAnswer(
   const { request } = answered
   const completed = event.type === 'response.completed'
   const text = completed ? outputText(response) : ''
-  const citations = completed ? fileCitations(response.output) : []
-  if (completed && !text && citations.length === 0) return c.json({ status: 'no_answer' }, 202)
-  if (!markFirstSeen(request.id, `response:${event.type}:${responseId}`)) {
+  const saved = completed ? fileCitations(response.output) : []
+  const waiting = approvalsWaitingForPictures(request.id)
+  const settleApprovals = () => {
+    if (waiting.length === 0) return
+    const work = sendWaitingApprovals({ agent: answered.agent, requestId: request.id, fetchImpl })
+    options.onApprovalsSent?.(work)
+  }
+  if (completed && !text && saved.length === 0) {
+    settleApprovals()
+    return c.json({ status: 'no_answer' }, 202)
+  }
+  if (!markFirstSeen(request.id, `${RESPONSE_MARK}${event.type}:${responseId}`)) {
     return c.json({ status: 'duplicate' }, 202)
   }
+  settleApprovals()
+  const pictured = new Set(waiting.flatMap((approval) => approval.pictures ?? []).map(({ file }) => file))
+  const citations = saved.filter((citation) => !pictured.has(citation.filename))
   const files = {
     agent: answered.agent,
     responseId,
@@ -359,8 +330,8 @@ export function agentWebhookRoutes(config: Config, options: AgentWebhookOptions 
       })
       if (verdict !== 'ok') return c.json({ error: verdict }, 401)
       return standardAnswer(c, config, board, agent, rawBody, {
+        ...options,
         fetchImpl,
-        onFilesPublished: options.onFilesPublished,
       })
     }
     const timestamp = readHeader(headers, 'timestamp')

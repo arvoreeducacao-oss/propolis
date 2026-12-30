@@ -21,6 +21,7 @@ import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { Link } from '../router.js'
 import { glyphStage, RESOLUTIONS, resolutionText, stagesOf, stageText } from '../stages.js'
+import { ApprovalPanel, pendingApprovalsOf } from './approval-panel.js'
 import { MoveSheet } from './move-sheet.js'
 import { activityText, descriptionBody, openingOf, RequestFeed } from './request-feed.js'
 
@@ -110,7 +111,7 @@ function Handoff({
 export function RequestPage({ requestId }: { requestId: string }) {
   const { t, plural, locale } = useI18n()
   const compact = useCompact()
-  const { boards, people, personById, reloadBoards } = useAppData()
+  const { boards, me, people, personById, reloadBoards } = useAppData()
   const detail = useApi<RequestDetail>(`/requests/${encodeURIComponent(requestId)}`, 15000)
   const [moving, setMoving] = useState(false)
   const [target, setTarget] = useState<'slack' | 'internal'>('slack')
@@ -144,6 +145,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
   const assignable = members ? people.filter((person) => members.includes(person.id)) : people
   const hasThread = Boolean(request.slack)
   const handoff = [...activities].reverse().find((activity) => activity.kind === 'handoff')
+  const pendingApprovals = done ? [] : pendingApprovalsOf(activities, me.id)
   const handoffOpen = handoffChoice ?? !(done || request.stage === 'waiting_requester')
   const opening = openingOf(request, activities)
   const messageCount = activities.filter((activity) => activity.kind === 'message').length + (opening ? 1 : 0)
@@ -498,6 +500,17 @@ export function RequestPage({ requestId }: { requestId: string }) {
             />
           </div>
 
+          {pendingApprovals.map((approval) => (
+            <ApprovalPanel
+              key={approval.id}
+              approval={approval}
+              base={`/api${base}`}
+              onDecide={(decision) =>
+                mutate(`/approvals/${text(approval, 'approvalId')}`, 'POST', { decision })
+              }
+            />
+          ))}
+
           {handoff ? (
             <Handoff
               handoff={handoff}
@@ -545,7 +558,12 @@ export function RequestPage({ requestId }: { requestId: string }) {
             </span>
           </div>
 
-          <RequestFeed request={request} board={board} activities={activities} />
+          <RequestFeed
+            request={request}
+            board={board}
+            activities={activities}
+            shownAbove={pendingApprovals}
+          />
 
           <Composer
             label={t('composer.label')}
