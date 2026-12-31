@@ -131,7 +131,7 @@ Both databases hold the same tables. Every query runs on one connection and wait
 
 With `AUTH_PROVIDERS=google` and a Slack bot, a person signs in with Google and Própolis finds their Slack user by e-mail (`users.lookupByEmail`). They become the same person who writes in the Slack channel, so their requests, mentions and direct messages match. What they write on the board goes to the Slack thread through the bot, with their name and photo.
 
-Bot scopes for this: `users:read.email` and `chat:write.customize`, on top of the scopes in the app manifest.
+Bot scopes for this: `users:read.email` and `chat:write.customize`, on top of the scopes in [Install](install.md#slack).
 
 ## Posts from other apps
 
@@ -267,7 +267,7 @@ Bot scopes for this: `channels:read`, `groups:read` for private channels and `us
 
 With `inputs.slackDirectMessages` on, a direct message to the app becomes a request. When the board also has `inputs.slackChannelId`, the request opens in that channel: Própolis posts the message there with the person's mention, re-uploads the files to the thread, tells the person in the direct message where the request went, and the conversation continues in the channel thread. A reply in the direct message thread goes to the channel thread too. Set `inputs.slackDirectMessagesInChannel` to `false` to keep the request in the direct message. If the app cannot post in the channel, the request stays in the direct message.
 
-Bot scopes for this: `files:read` and `files:write`, on top of the scopes in the app manifest.
+Bot scopes for this: `files:read` and `files:write`, on top of the scopes in [Install](install.md#slack).
 
 ## New request from Slack
 
