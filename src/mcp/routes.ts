@@ -4,9 +4,11 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { bearerChallenge, MCP_PATH, personForAccessToken } from '../auth/mcp-oauth.js'
-import { readerKeys, verifyReaderToken } from '../auth/reader-token.js'
+import { verifyReaderToken } from '../auth/reader-token.js'
+import { verifyServiceToken } from '../auth/service-token.js'
+import { publishedKeys } from '../auth/signed-token.js'
 import type { Config } from '../config.js'
-import { type ApiToken, verifyApiToken } from '../domain/api-tokens.js'
+import { type ApiToken, boardsOfToken, verifyApiToken } from '../domain/api-tokens.js'
 import { findPersonByEmail, upsertEmailPerson } from '../domain/people.js'
 import { WRITE_METHODS } from '../domain/types.js'
 import { MAX_WRITE_BODY_CHARS, MAX_WRITE_CALLS, MAX_WRITE_LABEL_CHARS } from '../writes/calls.js'
@@ -384,7 +386,7 @@ export function createMcpServer(token: ApiToken, actor?: Actor): McpServer {
     },
     (input) => runAsync(() => proposeWritesTool(token, input)),
   )
-  if (!token.boardId) registerInitiativeTools(server, token, actor)
+  if (!boardsOfToken(token)) registerInitiativeTools(server, token, actor)
   return server
 }
 
@@ -444,14 +446,14 @@ function bearer(header: string | undefined): string | undefined {
   return match?.[1]
 }
 
-type ReaderAuth = (
+type TokenAuth = (
   authorization: string | undefined,
 ) => Promise<{ token: ApiToken; actor?: Actor } | undefined>
 
-function readerAuth(config: Config, baseUrl: string): ReaderAuth {
+function readerAuth(config: Config, baseUrl: string): TokenAuth {
   if (!config.readers) return async () => undefined
   const { issuer, keysUrl } = config.readers
-  const findKey = readerKeys(keysUrl)
+  const findKey = publishedKeys(keysUrl)
   return async (authorization) => {
     const raw = bearer(authorization)
     if (!raw) return undefined
@@ -476,14 +478,44 @@ function readerAuth(config: Config, baseUrl: string): ReaderAuth {
   }
 }
 
+function serviceAuth(config: Config, baseUrl: string): TokenAuth {
+  if (!config.services) return async () => undefined
+  const { issuer, keysUrl, boards } = config.services
+  const findKey = publishedKeys(keysUrl)
+  return async (authorization) => {
+    const raw = bearer(authorization)
+    if (!raw) return undefined
+    const service = await verifyServiceToken(raw, {
+      issuer,
+      boards,
+      audience: `${baseUrl}${MCP_PATH}`,
+      nowSeconds: Math.floor(Date.now() / 1000),
+      findKey,
+    })
+    if (!service) return undefined
+    return {
+      token: {
+        id: `service:${service.subject}`,
+        name: service.subject.split(':').at(-1) || service.subject,
+        boardIds: service.boardIds,
+        createdAt: new Date(0).toISOString(),
+      },
+    }
+  }
+}
+
 export function mcpRoutes(config: Config): Hono {
   const app = new Hono()
   const baseUrl = (config.baseUrl ?? '').replace(/\/$/, '')
   const challenge = bearerChallenge(baseUrl)
   const reader = readerAuth(config, baseUrl)
+  const service = serviceAuth(config, baseUrl)
   app.all('*', async (c) => {
     const authorization = c.req.header('authorization')
-    const auth = authenticate(authorization, c.req.raw.headers) ?? (await reader(authorization))
+    const auth =
+      authenticate(authorization, c.req.raw.headers) ??
+      (await reader(authorization)) ??
+      (await service(authorization))
     if (!auth) {
       return c.json({ jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized' }, id: null }, 401, {
         'www-authenticate': challenge,
