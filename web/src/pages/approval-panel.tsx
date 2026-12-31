@@ -5,6 +5,7 @@ import { Attachments } from '../components/attachments.js'
 import { Icon } from '../components/icons.js'
 import { RichText } from '../components/rich-text.js'
 import { useI18n } from '../i18n.js'
+import { feel } from '../phone/touch.js'
 import { activityText } from './request-feed.js'
 
 export type Decision = 'approved' | 'declined'
@@ -41,8 +42,10 @@ export function ApprovalPanel({
     setFailed(false)
     try {
       await onDecide(decision)
+      if (decision === 'approved') feel('done')
     } catch {
       setFailed(true)
+      feel('wrong')
     } finally {
       setDeciding(undefined)
     }
@@ -72,6 +75,7 @@ export function ApprovalPanel({
           type="button"
           className="button small"
           disabled={deciding !== undefined}
+          data-touch="tap"
           onClick={() => decide('declined')}
         >
           {t('approval.decline')}

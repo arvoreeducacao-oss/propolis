@@ -45,6 +45,7 @@ export function BoardPicker({ board }: { board: BoardView }) {
             type="button"
             className="menu-item"
             aria-current={candidate.id === board.id ? 'page' : undefined}
+            data-touch="pick"
             onClick={() => {
               close()
               if (candidate.id !== board.id) navigate(`/b/${encodeURIComponent(candidate.id)}`)

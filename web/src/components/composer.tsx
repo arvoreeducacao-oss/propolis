@@ -34,10 +34,10 @@ export function Composer({
       if (!box.current?.contains(event.target as Node)) setWriting(false)
     }
     document.addEventListener('click', leave)
-    document.addEventListener('focusin', leave)
+    document.addEventListener('keyup', leave)
     return () => {
       document.removeEventListener('click', leave)
-      document.removeEventListener('focusin', leave)
+      document.removeEventListener('keyup', leave)
     }
   }, [writing])
 
@@ -72,6 +72,7 @@ export function Composer({
           <button
             type="button"
             className="button small primary"
+            data-touch="tap"
             disabled={!value.trim() || sending}
             onClick={send}
           >

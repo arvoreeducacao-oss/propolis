@@ -4,6 +4,7 @@ import { useAppData } from '../data.js'
 import { useEmoji } from '../emoji.js'
 import { useApi } from '../hooks.js'
 import { useI18n } from '../i18n.js'
+import { feel } from '../phone/touch.js'
 import { Icon } from './icons.js'
 import { Popover } from './popover.js'
 
@@ -67,6 +68,7 @@ export function useReactions(requestId: string): {
         await api(`${path}/messages/${messageId}/reactions`, { method: 'POST', body: { name, on } })
       } catch {
         setFailedOn(messageId)
+        feel('wrong')
       } finally {
         pending.current -= 1
         if (pending.current === 0) await reload()

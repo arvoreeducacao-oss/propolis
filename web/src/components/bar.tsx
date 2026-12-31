@@ -16,6 +16,7 @@ export function Bar({ back, children }: { back?: string; children: ReactNode }) 
           type="button"
           className="icon-button phone-only bar-lead"
           aria-label={t('common.back')}
+          data-touch="tap"
           onClick={() => goBack(back)}
         >
           <Icon name="caret-left" size={20} />

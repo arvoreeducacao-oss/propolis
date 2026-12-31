@@ -5,6 +5,7 @@ import { useAppData } from '../data.js'
 import { dateTime } from '../format.js'
 import { useApi } from '../hooks.js'
 import { useI18n } from '../i18n.js'
+import { copyText } from '../phone/touch.js'
 import { useSaves } from '../saves.js'
 
 export function TokensSheet({
@@ -38,7 +39,7 @@ export function TokensSheet({
         })
         setCreated(result.token)
       },
-      { retry: false },
+      { retry: false, confirms: true },
     )
     if (!made) return
     setName('')
@@ -101,7 +102,7 @@ export function TokensSheet({
             type="button"
             className="button small"
             onClick={async () => {
-              await navigator.clipboard.writeText(created)
+              await copyText(created)
               setCopied(true)
             }}
           >

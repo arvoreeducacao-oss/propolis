@@ -14,6 +14,7 @@ import {
 } from '../../../src/domain/field-rules.js'
 import type { Board } from '../api.js'
 import { type MessageKey, useI18n } from '../i18n.js'
+import { copyText, feel } from '../phone/touch.js'
 import { Icon } from './icons.js'
 
 type Field = Board['settings']['fields'][number]
@@ -235,7 +236,7 @@ function CopyButton({ text, label, children }: { text: string; label: string; ch
   const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   const copy = async () => {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
@@ -293,6 +294,7 @@ export function RequestList({
     if (problem) {
       setAttempts(attempts + 1)
       document.getElementById(problem)?.focus()
+      feel('wrong')
       return
     }
     setSaving(true)
@@ -300,8 +302,10 @@ export function RequestList({
     try {
       await onSave(next)
       setDraft(undefined)
+      feel('done')
     } catch {
       setFailed(true)
+      feel('wrong')
     } finally {
       setSaving(false)
     }
@@ -347,6 +351,7 @@ export function RequestList({
             type="button"
             className="button small"
             aria-label={`${t('list.edit')}: ${field.label}`}
+            data-touch="tap"
             onClick={() => setDraft(value || startingList(field))}
           >
             {t('list.edit')}

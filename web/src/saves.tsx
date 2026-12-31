@@ -1,13 +1,15 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { SaveError } from './components/save-error.js'
+import { feel } from './phone/touch.js'
 
 interface Failure {
   text: string
   retry?: () => void
 }
 
-interface SaveOptions {
+export interface SaveOptions {
   retry?: boolean
+  confirms?: boolean
 }
 
 export interface Saves {
@@ -33,14 +35,16 @@ export function useSaves(): Saves {
     })
     try {
       await write()
+      if (options.confirms) feel('done')
       return true
     } catch (error) {
       if (attempts.current.get(place) === attempt) {
-        const retry = options.retry === false ? undefined : () => void save(place, text, write)
+        const retry = options.retry === false ? undefined : () => void save(place, text, write, options)
         setFailures((current) => ({
           ...current,
           [place]: { text: typeof text === 'string' ? text : text(error), retry },
         }))
+        feel('wrong')
       }
       return false
     }

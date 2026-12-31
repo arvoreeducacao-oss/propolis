@@ -9,6 +9,7 @@ import { GlassBar } from './glass-bar.js'
 import { useKeyboardMark } from './keyboard.js'
 import { lastBoard } from './last-board.js'
 import { boardToOpen, type Place, type PlaceId, placeAt, placesFor } from './places.js'
+import { feel } from './touch.js'
 
 const NEW = 'new'
 
@@ -65,7 +66,9 @@ function PageTabBar({ places, active, waiting, pathOf, create, onPlace }: TabBar
           badge: place.id === 'requests' ? waiting : undefined,
           icon: (on) => <BarIcon name={on ? `${place.id}On` : place.id} />,
         }))}
-        onPick={(id) => {
+        onStep={() => feel('pick')}
+        onPick={(id, dragged) => {
+          if (!dragged) feel(id === active ? 'tap' : 'pick')
           const place = places.find((candidate) => candidate.id === id)
           if (place) onPlace(place)
         }}

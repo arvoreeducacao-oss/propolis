@@ -7,6 +7,7 @@ import { Empty, SettingsSkeleton, Toggle } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useApi } from '../hooks.js'
 import { useI18n } from '../i18n.js'
+import { copyText, feel } from '../phone/touch.js'
 import { Link, useRouter } from '../router.js'
 import { AgentSection } from './settings-agent.js'
 import { FieldsSection } from './settings-fields.js'
@@ -87,8 +88,10 @@ export function SettingsPage({ boardId }: { boardId: string }) {
       setDraft(toDraft(fresh))
       setJustSaved(true)
       await reloadBoards()
+      feel('done')
     } catch (error) {
       setIssues(error instanceof ApiError && error.issues.length > 0 ? error.issues : [t('settings.error')])
+      feel('wrong')
     } finally {
       setSaving(false)
     }
@@ -307,7 +310,7 @@ function FormLink({ boardId }: { boardId: string }) {
         className="button tiny"
         aria-label={t('settings.form.copyLink')}
         onClick={async () => {
-          await navigator.clipboard.writeText(link)
+          await copyText(link)
           setCopied(true)
           setTimeout(() => setCopied(false), 1800)
         }}

@@ -317,7 +317,7 @@ function NoteRun({ notes, render }: { notes: Activity[]; render: (note: Activity
   return (
     <div className="notes">
       {earlier.length > 0 && !open ? (
-        <button type="button" className="more" onClick={() => setOpen(true)}>
+        <button type="button" className="more" data-touch="tap" onClick={() => setOpen(true)}>
           <Icon name="caret-down" size={12} />
           {plural('note.earlier', earlier.length)}
         </button>

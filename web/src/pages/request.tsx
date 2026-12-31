@@ -19,6 +19,7 @@ import { useAppData } from '../data.js'
 import { ago, dateTime, slackLink } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
+import { copyText } from '../phone/touch.js'
 import { Link } from '../router.js'
 import { useSaves } from '../saves.js'
 import { glyphStage, RESOLUTIONS, resolutionText, stagesOf, stageText } from '../stages.js'
@@ -67,7 +68,7 @@ function Handoff({
   const prompt = text(handoff, 'prompt')
 
   const copyPrompt = async (value: string) => {
-    await navigator.clipboard.writeText(value)
+    await copyText(value)
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
@@ -145,8 +146,11 @@ export function RequestPage({ requestId }: { requestId: string }) {
     await refresh()
   }
 
-  const setStage = (body: { stage: string; resolution?: string }, text: MessageKey, place = 'stage') =>
-    save(place, t(text), () => mutate('/stage', 'POST', body))
+  const setStage = (
+    body: { stage: string; resolution?: string },
+    text: MessageKey,
+    { place = 'stage', confirms }: { place?: string; confirms?: boolean } = {},
+  ) => save(place, t(text), () => mutate('/stage', 'POST', body), { confirms })
 
   const setField = (label: string, place: string, body: Record<string, unknown>) =>
     save(place, t('save.field', { field: label }), () => mutate('', 'PATCH', body))
@@ -204,14 +208,14 @@ export function RequestPage({ requestId }: { requestId: string }) {
 
   const discard = async () => {
     if (window.confirm(t('req.discardConfirm')))
-      await setStage({ stage: 'done', resolution: 'canceled' }, 'save.discard')
+      await setStage({ stage: 'done', resolution: 'canceled' }, 'save.discard', { confirms: true })
   }
 
-  const reopen = () => setStage({ stage: 'new' }, 'save.reopen')
+  const reopen = () => setStage({ stage: 'new' }, 'save.reopen', { confirms: true })
 
   const actions: MoreAction[] = canManage
     ? [
-        { icon: 'bend-up-right', text: t('req.move'), onPick: () => setMoving(true) },
+        { icon: 'bend-up-right', text: t('req.move'), opens: 'dialog', onPick: () => setMoving(true) },
         done
           ? { icon: 'undo', text: t('req.reopen'), onPick: reopen }
           : { icon: 'x', text: t('req.discard'), onPick: discard },
@@ -311,7 +315,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
             }))}
             readOnly={!canManage}
             onChange={(resolution) =>
-              setStage({ stage: 'done', resolution }, 'save.resolution', 'resolution')
+              setStage({ stage: 'done', resolution }, 'save.resolution', { place: 'resolution' })
             }
           />
         ) : null}
@@ -559,7 +563,10 @@ export function RequestPage({ requestId }: { requestId: string }) {
                     type="button"
                     className="button small"
                     onClick={() =>
-                      setStage({ stage: 'done', resolution: 'resolved' }, 'save.complete', 'complete')
+                      setStage({ stage: 'done', resolution: 'resolved' }, 'save.complete', {
+                        place: 'complete',
+                        confirms: true,
+                      })
                     }
                   >
                     <Icon name="check" size={15} />

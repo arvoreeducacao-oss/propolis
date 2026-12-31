@@ -208,6 +208,7 @@ export function MinePage() {
         <button
           type="button"
           className={`tab ${typeFilter === 'all' ? 'on' : ''}`}
+          aria-pressed={typeFilter === 'all'}
           onClick={() => setTypeFilter('all')}
         >
           {t('board.all')}
@@ -218,6 +219,7 @@ export function MinePage() {
             key={type}
             type="button"
             className={`tab ${typeFilter === type ? 'on' : ''}`}
+            aria-pressed={typeFilter === type}
             onClick={() => setTypeFilter(typeFilter === type ? 'all' : type)}
           >
             {type}
@@ -239,6 +241,7 @@ export function MinePage() {
                   <button
                     type="button"
                     className="button small"
+                    data-touch="pick"
                     onClick={() => {
                       setTypeFilter('all')
                       setQuery('')
@@ -320,7 +323,7 @@ export function ArchivePage() {
       icon="search"
       title={t('list.searchEmpty', { query: needle })}
       actions={
-        <button type="button" className="button small" onClick={() => setQuery('')}>
+        <button type="button" className="button small" data-touch="pick" onClick={() => setQuery('')}>
           {t('list.clearSearch')}
         </button>
       }

@@ -182,7 +182,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
           icon="search"
           title={t('board.emptyFiltered')}
           actions={
-            <button type="button" className="button small" onClick={clearFilters}>
+            <button type="button" className="button small" data-touch="pick" onClick={clearFilters}>
               {t('board.clearFilters')}
             </button>
           }
@@ -317,6 +317,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
             <button
               type="button"
               className={`tab ${typeFilter === 'all' ? 'on' : ''}`}
+              aria-pressed={typeFilter === 'all'}
               onClick={() => setTypeFilter('all')}
             >
               {t('board.all')}
@@ -327,6 +328,7 @@ export function BoardPage({ boardId }: { boardId: string }) {
                 key={type.key}
                 type="button"
                 className={`tab ${typeFilter === type.key ? 'on' : ''}`}
+                aria-pressed={typeFilter === type.key}
                 onClick={() => setTypeFilter(typeFilter === type.key ? 'all' : type.key)}
               >
                 {type.label}
