@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { agentPicture } from '../agent.js'
 import type { BoardView, PublicPerson, Request } from '../api.js'
+import { BarMenu } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
 import { Pager } from '../components/pager.js'
 import { RequestCard } from '../components/request-card.js'
@@ -14,11 +15,58 @@ import {
   StageGlyph,
   Toggle,
 } from '../components/ui.js'
+import { useAppData } from '../data.js'
 import type { StageName } from '../format.js'
 import { useI18n } from '../i18n.js'
-import { Link } from '../router.js'
+import { Link, useRouter } from '../router.js'
 import { glyphStage, stagesOf, stageText } from '../stages.js'
 import type { Lane } from './board.js'
+
+export function BoardPicker({ board }: { board: BoardView }) {
+  const { t } = useI18n()
+  const { navigate } = useRouter()
+  const { boards } = useAppData()
+  const open = (boards?.boards ?? []).filter((candidate) => candidate.canManage || candidate.id === board.id)
+  return (
+    <BarMenu
+      label={`${t('nav.boards')}: ${board.name}`}
+      className="bar-picker"
+      trigger={
+        <>
+          <b>{board.name}</b>
+          <Icon name="caret-down" size={14} />
+        </>
+      }
+    >
+      {(close) =>
+        open.map((candidate) => (
+          <button
+            key={candidate.id}
+            type="button"
+            className="menu-item"
+            aria-current={candidate.id === board.id ? 'page' : undefined}
+            onClick={() => {
+              close()
+              if (candidate.id !== board.id) navigate(`/b/${encodeURIComponent(candidate.id)}`)
+            }}
+          >
+            <span className="option-name">{candidate.name}</span>
+            {candidate.restricted ? (
+              <>
+                <Icon name="lock" size={16} />
+                <span className="visually-hidden">{t('board.restricted')}</span>
+              </>
+            ) : null}
+            <span className="count">{candidate.openCount}</span>
+            <span className="option-check">
+              {candidate.id === board.id ? <Icon name="check" size={16} /> : null}
+            </span>
+          </button>
+        ))
+      }
+    </BarMenu>
+  )
+}
 
 export function StagePager({
   board,
