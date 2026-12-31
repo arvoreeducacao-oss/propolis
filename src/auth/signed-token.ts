@@ -78,7 +78,7 @@ export function publishedKeys(
       const body = (await response.json()) as { keys?: SigningKey[] }
       if (response.ok && Array.isArray(body.keys)) keys = body.keys
     } catch {
-      console.error(`the token keys of ${new URL(url).host} could not be read`)
+      console.error('the token keys could not be read', url)
     }
     return keys.find((key) => key.kid === kid)
   }

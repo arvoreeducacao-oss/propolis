@@ -153,4 +153,10 @@ describe('the keys of the issuer', () => {
     expect(request).toHaveBeenCalledTimes(3)
     vi.restoreAllMocks()
   })
+
+  it('that have an unreadable address find no key, without an error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await publishedKeys('not an address')('k1')).toBeUndefined()
+    vi.restoreAllMocks()
+  })
 })
