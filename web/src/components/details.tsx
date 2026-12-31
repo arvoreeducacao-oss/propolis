@@ -14,29 +14,41 @@ export function SideDetails({ children }: { children: ReactNode }) {
   )
 }
 
-export function FactRow({ facts, details }: { facts: ReactNode; details: ReactNode }) {
+export function FactRow({
+  facts,
+  details,
+  problems,
+}: {
+  facts: ReactNode
+  details: ReactNode
+  problems: ReactNode
+}) {
   const { t } = useI18n()
   const compact = useCompact()
   const [open, setOpen] = useState(false)
   if (!compact) return null
   return (
-    <div className="fact-row">
-      {facts}
-      <button
-        type="button"
-        className="choice-chip"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="sliders" size={16} />
-        {t('side.details')}
-      </button>
+    <>
+      <div className="fact-row">
+        {facts}
+        <button
+          type="button"
+          className="choice-chip"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="sliders" size={16} />
+          {t('side.details')}
+        </button>
+      </div>
       {open ? (
         <Sheet title={t('side.details')} onClose={() => setOpen(false)}>
           <div className="side">{details}</div>
         </Sheet>
-      ) : null}
-    </div>
+      ) : (
+        problems
+      )}
+    </>
   )
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { api, type TaskDetail, type TaskEvent } from '../api.js'
+import { ApiError, api, type TaskDetail, type TaskEvent } from '../api.js'
 import { useCompact } from '../compact.js'
 import { Bar } from '../components/bar.js'
 import { Composer } from '../components/composer.js'
@@ -15,6 +15,7 @@ import { ago, dateTime, isHttpUrl } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { Link } from '../router.js'
+import { useSaves } from '../saves.js'
 import { longDate, mondayOf, weeksBetween } from '../weeks.js'
 import { TASK_STATUS_LIST } from './initiatives.js'
 
@@ -46,8 +47,8 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
   const [newItem, setNewItem] = useState('')
   const [newLink, setNewLink] = useState('')
   const [newRequest, setNewRequest] = useState('')
-  const [requestError, setRequestError] = useState(false)
   const [sending, setSending] = useState(false)
+  const { save, failed } = useSaves()
 
   const task = detail.data?.task
   const [description, setDescription] = useDraft(task?.description ?? '')
@@ -78,28 +79,50 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
     await detail.reload()
   }
 
+  const patch = (place: string, text: string, body: Record<string, unknown>) =>
+    save(place, text, () => mutate('', 'PATCH', body))
+
+  const patchField = (label: MessageKey, body: Record<string, unknown>) =>
+    patch(label, t('save.field', { field: t(label) }), body)
+
+  const setStatus = (status: string) => patch('status', t('save.status'), { status })
+
+  const write = (
+    place: string,
+    text: string | ((error: unknown) => string),
+    suffix: string,
+    method: string,
+    body?: unknown,
+  ) => save(place, text, () => mutate(suffix, method, body), { retry: false })
+
   const sendComment = async () => {
     const text = comment.trim()
     if (!text || sending) return
     setSending(true)
-    try {
-      await mutate('/comments', 'POST', { text })
-      setComment('')
-    } finally {
-      setSending(false)
-    }
+    if (await write('comment', t('save.comment'), '/comments', 'POST', { text })) setComment('')
+    setSending(false)
+  }
+
+  const addItem = async () => {
+    const text = newItem.trim()
+    if (!text) return
+    if (await write('checklist', t('save.checklist'), '/checklist', 'POST', { text })) setNewItem('')
+  }
+
+  const addLink = async () => {
+    const url = newLink.trim()
+    if (!url) return
+    if (await write('links', t('save.links'), '/links', 'POST', { url })) setNewLink('')
   }
 
   const linkRequest = async () => {
     const id = newRequest.trim()
     if (!id) return
-    try {
-      await mutate('/requests', 'POST', { requestId: id })
-      setNewRequest('')
-      setRequestError(false)
-    } catch {
-      setRequestError(true)
-    }
+    const problem = (error: unknown) =>
+      error instanceof ApiError && error.message === 'request_not_found'
+        ? t('task.requestNotFound')
+        : t('save.requests')
+    if (await write('request.new', problem, '/requests', 'POST', { requestId: id })) setNewRequest('')
   }
 
   const who = (event: TaskEvent) => {
@@ -165,7 +188,7 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
         text: t(`task.status.${status}` as MessageKey),
         glyph: <TaskGlyph status={status} />,
       }))}
-      onChange={(status) => mutate('', 'PATCH', { status })}
+      onChange={setStatus}
     />
   )
 
@@ -181,7 +204,7 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
         text: person.name,
         glyph: <Avatar person={person} size="sm" />,
       }))}
-      onChange={(ownerId) => mutate('', 'PATCH', { ownerId: ownerId || null })}
+      onChange={(ownerId) => patch('owner', t('save.owner'), { ownerId: ownerId || null })}
     />
   )
 
@@ -197,7 +220,7 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
         text: longDate(week, locale),
         glyph: <Icon name="calendar" size={14} />,
       }))}
-      onChange={(week) => mutate('', 'PATCH', { week: week ? mondayOf(week) : null })}
+      onChange={(week) => patch('week', t('save.week'), { week: week ? mondayOf(week) : null })}
     />
   )
 
@@ -205,8 +228,11 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
     <>
       <div className="side-group props">
         {statusField()}
+        {failed('status')}
         {ownerField()}
+        {failed('owner')}
         {weekField()}
+        {failed('week')}
         <PropertySelect
           label={t('task.stream')}
           value={task.streamId}
@@ -217,28 +243,36 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
             text: stream.name,
             glyph: <TypeDot color={stream.color} />,
           }))}
-          onChange={(streamId) => mutate('', 'PATCH', { streamId: streamId || null })}
+          onChange={(streamId) => patchField('task.stream', { streamId: streamId || null })}
         />
+        {failed('task.stream')}
         <PropertyText
           label={t('task.size')}
           value={task.size ?? ''}
           placeholder={t('prop.empty')}
-          onSave={(size) => mutate('', 'PATCH', { size: size || null })}
+          onSave={(size) => patchField('task.size', { size: size || null })}
         />
+        {failed('task.size')}
         {task.status === 'blocked' || task.blockedReason ? (
           <PropertyText
             label={t('task.blockedReason')}
             value={task.blockedReason ?? ''}
             placeholder={t('prop.empty')}
-            onSave={(blockedReason) => mutate('', 'PATCH', { blockedReason: blockedReason || null })}
+            onSave={(blockedReason) =>
+              patchField('task.blockedReason', { blockedReason: blockedReason || null })
+            }
           />
         ) : null}
+        {failed('task.blockedReason')}
         <PropertyText
           label={t('task.pullRequest')}
           value={task.pullRequestUrl ?? ''}
           placeholder={t('prop.empty')}
-          onSave={(pullRequestUrl) => mutate('', 'PATCH', { pullRequestUrl: pullRequestUrl || null })}
+          onSave={(pullRequestUrl) =>
+            patchField('task.pullRequest', { pullRequestUrl: pullRequestUrl || null })
+          }
         />
+        {failed('task.pullRequest')}
         {task.pullRequestUrl && isHttpUrl(task.pullRequestUrl) ? (
           <PropertyRow label="">
             <a className="prop-static link-title" href={task.pullRequestUrl} target="_blank" rel="noreferrer">
@@ -276,19 +310,11 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
         </div>
         <span className="spacer" />
         {task.status === 'done' ? (
-          <button
-            type="button"
-            className="button small"
-            onClick={() => mutate('', 'PATCH', { status: 'todo' })}
-          >
+          <button type="button" className="button small" onClick={() => setStatus('todo')}>
             {t('task.reopen')}
           </button>
         ) : (
-          <button
-            type="button"
-            className="button small"
-            onClick={() => mutate('', 'PATCH', { status: 'done' })}
-          >
+          <button type="button" className="button small" onClick={() => setStatus('done')}>
             <Icon name="check" size={15} />
             {t('task.markDone')}
           </button>
@@ -301,8 +327,9 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
               oneLine
               label={t('task.title')}
               value={task.title}
-              onSave={(title) => void mutate('', 'PATCH', { title })}
+              onSave={(title) => void patch('title', t('save.title'), { title })}
             />
+            {failed('title')}
             <nav className="trail" aria-label={t('task.trail')}>
               <Icon name="calendar" size={13} />
               {initiative.name}
@@ -322,6 +349,15 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                 </>
               }
               details={details}
+              problems={failed(
+                'status',
+                'owner',
+                'week',
+                'task.stream',
+                'task.size',
+                'task.blockedReason',
+                'task.pullRequest',
+              )}
             />
           </div>
 
@@ -338,9 +374,11 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               onBlur={() => {
-                if (description !== task.description) void mutate('', 'PATCH', { description })
+                if (description !== task.description)
+                  void patch('description', t('save.description'), { description })
               }}
             />
+            {failed('description')}
           </section>
 
           {task.dependsOn || task.cautions ? (
@@ -370,7 +408,9 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                       type="checkbox"
                       checked={item.done}
                       onChange={(event) =>
-                        mutate(`/checklist/${index}`, 'PATCH', { done: event.target.checked })
+                        void write('checklist', t('save.checklist'), `/checklist/${index}`, 'PATCH', {
+                          done: event.target.checked,
+                        })
                       }
                     />
                     <span className={item.done ? 'done-text' : ''}>{item.text}</span>
@@ -379,7 +419,9 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                     type="button"
                     className="icon-button tiny"
                     aria-label={t('common.remove')}
-                    onClick={() => mutate(`/checklist/${index}`, 'DELETE')}
+                    onClick={() =>
+                      void write('checklist', t('save.checklist'), `/checklist/${index}`, 'DELETE')
+                    }
                   >
                     <Icon name="x" size={13} />
                   </button>
@@ -393,15 +435,13 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                   aria-label={t('task.addItem')}
                   value={newItem}
                   onChange={(event) => setNewItem(event.target.value)}
-                  onKeyDown={async (event) => {
-                    if (event.key === 'Enter' && newItem.trim()) {
-                      await mutate('/checklist', 'POST', { text: newItem.trim() })
-                      setNewItem('')
-                    }
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void addItem()
                   }}
                 />
               </div>
             </div>
+            {failed('checklist')}
           </section>
 
           <section className="task-section">
@@ -421,7 +461,7 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                     type="button"
                     className="icon-button tiny"
                     aria-label={t('common.remove')}
-                    onClick={() => mutate(`/links/${index}`, 'DELETE')}
+                    onClick={() => void write('links', t('save.links'), `/links/${index}`, 'DELETE')}
                   >
                     <Icon name="x" size={13} />
                   </button>
@@ -435,15 +475,13 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                   aria-label={t('task.addLink')}
                   value={newLink}
                   onChange={(event) => setNewLink(event.target.value)}
-                  onKeyDown={async (event) => {
-                    if (event.key === 'Enter' && newLink.trim()) {
-                      await mutate('/links', 'POST', { url: newLink.trim() })
-                      setNewLink('')
-                    }
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void addLink()
                   }}
                 />
               </div>
             </div>
+            {failed('links')}
           </section>
 
           <section className="task-section">
@@ -463,7 +501,14 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                     type="button"
                     className="icon-button tiny"
                     aria-label={t('common.remove')}
-                    onClick={() => mutate(`/requests/${encodeURIComponent(request.id)}`, 'DELETE')}
+                    onClick={() =>
+                      void write(
+                        'requests',
+                        t('save.requests'),
+                        `/requests/${encodeURIComponent(request.id)}`,
+                        'DELETE',
+                      )
+                    }
                   >
                     <Icon name="x" size={13} />
                   </button>
@@ -475,23 +520,16 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
                   className="prop-input"
                   placeholder={t('task.addRequest')}
                   aria-label={t('task.addRequest')}
-                  aria-invalid={requestError}
+                  aria-invalid={failed('request.new') !== null}
                   value={newRequest}
-                  onChange={(event) => {
-                    setNewRequest(event.target.value)
-                    setRequestError(false)
-                  }}
+                  onChange={(event) => setNewRequest(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') void linkRequest()
                   }}
                 />
               </div>
             </div>
-            {requestError ? (
-              <p className="form-error" role="alert">
-                {t('task.requestNotFound')}
-              </p>
-            ) : null}
+            {failed('requests', 'request.new')}
           </section>
 
           <div className="activity-head">{t('task.history')}</div>
@@ -530,7 +568,9 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
             sending={sending}
             onChange={setComment}
             onSend={sendComment}
-          />
+          >
+            {failed('comment')}
+          </Composer>
         </div>
 
         <SideDetails>{details}</SideDetails>

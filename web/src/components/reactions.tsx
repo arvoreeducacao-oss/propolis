@@ -38,11 +38,16 @@ function applyToggle(views: ReactionView[], name: string, on: boolean, me: { id:
     .filter((view) => view.people.length > 0)
 }
 
-export function useReactions(requestId: string): { views: ReactionsByMessage; toggle: Toggle } {
+export function useReactions(requestId: string): {
+  views: ReactionsByMessage
+  toggle: Toggle
+  failedOn: number | undefined
+} {
   const { me } = useAppData()
   const path = `/requests/${encodeURIComponent(requestId)}`
   const loaded = useApi<ReactionsByMessage>(`${path}/reactions`, REFRESH_MS)
   const [views, setViews] = useState<ReactionsByMessage>({})
+  const [failedOn, setFailedOn] = useState<number | undefined>(undefined)
   const pending = useRef(0)
   const { data, reload } = loaded
 
@@ -53,12 +58,15 @@ export function useReactions(requestId: string): { views: ReactionsByMessage; to
   const toggle = useCallback<Toggle>(
     async (messageId, name, on) => {
       pending.current += 1
+      setFailedOn(undefined)
       setViews((current) => ({
         ...current,
         [messageId]: applyToggle(current[messageId] ?? [], name, on, { id: me.id, name: me.name }),
       }))
       try {
         await api(`${path}/messages/${messageId}/reactions`, { method: 'POST', body: { name, on } })
+      } catch {
+        setFailedOn(messageId)
       } finally {
         pending.current -= 1
         if (pending.current === 0) await reload()
@@ -67,7 +75,7 @@ export function useReactions(requestId: string): { views: ReactionsByMessage; to
     [path, reload, me.id, me.name],
   )
 
-  return { views, toggle }
+  return { views, toggle, failedOn }
 }
 
 function EmojiGlyph({ name }: { name: string }) {

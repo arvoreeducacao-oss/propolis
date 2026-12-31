@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { ApiError, type ApiToken, api, type Board, type BoardView } from '../api.js'
 import { Bar } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
+import { Issues } from '../components/issues.js'
 import { Empty, SettingsSkeleton, Toggle } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useApi } from '../hooks.js'
@@ -138,13 +139,7 @@ export function SettingsPage({ boardId }: { boardId: string }) {
           value={draft.description}
           onChange={(event) => patchDraft({ description: event.target.value })}
         />
-        {issues.length > 0 ? (
-          <div className="error" role="alert">
-            {issues.map((issue) => (
-              <div key={issue}>{issue}</div>
-            ))}
-          </div>
-        ) : null}
+        <Issues issues={issues} />
 
         {settings.access ? (
           <Section title={t('settings.access.title')} hint={t('settings.access.hint')}>

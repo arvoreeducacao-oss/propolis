@@ -6,6 +6,7 @@ import { Attachments } from '../components/attachments.js'
 import { Icon, type IconName } from '../components/icons.js'
 import { AddReaction, ReactionPills, useReactions } from '../components/reactions.js'
 import { Clamp, RichText } from '../components/rich-text.js'
+import { SaveError } from '../components/save-error.js'
 import { AgentAvatar, AgentTag, Avatar } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { clock, dateTime, dayLabel, type StageName } from '../format.js'
@@ -54,7 +55,7 @@ export function RequestFeed({
 }) {
   const { t, plural, locale } = useI18n()
   const { personById } = useAppData()
-  const { views, toggle } = useReactions(request.id)
+  const { views, toggle, failedOn } = useReactions(request.id)
   const picture = agentPicture(board)
   const agentName = board?.settings.agent?.name || t('agent.tag')
   const hasThread = Boolean(request.slack)
@@ -204,6 +205,7 @@ export function RequestFeed({
             base={isOpening ? `${base}/attachments` : `${base}/messages/${activity.id}/attachments`}
           />
           <ReactionPills messageId={activity.id} views={own} toggle={toggle} />
+          {failedOn === activity.id ? <SaveError text={t('save.reaction')} /> : null}
         </div>
         {own.length === 0 ? (
           <AddReaction messageId={activity.id} views={own} toggle={toggle} floating />

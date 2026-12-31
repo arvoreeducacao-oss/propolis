@@ -20,6 +20,7 @@
   --logo-dot: #b96c44;
   --logo-edge: transparent;
   --danger: var(--cera-error);
+  --danger-text: var(--cera-error);
   --warning: var(--cera-warning);
   --live: var(--cera-ok);
   --done-cell: var(--cera-bg);
@@ -39,6 +40,7 @@
 }
 
 :root[data-theme="dark"] {
+  --danger-text: color-mix(in srgb, var(--cera-error) 70%, white);
   --knob: var(--cera-ink-3);
   --seal: var(--cera-action-text);
   --logo-edge: rgb(255 255 255 / 0.16);
@@ -143,8 +145,31 @@ kbd {
 }
 
 .error {
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: 13px;
+}
+
+.save-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: var(--cera-text-13);
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.save-error .icon {
+  color: var(--danger-text);
+}
+
+.save-error .button {
+  flex: none;
+  margin-left: auto;
+}
+
+.composer-foot > .save-error {
+  margin: 0;
 }
 
 .shell {
@@ -3374,7 +3399,7 @@ textarea.title-input {
   background: transparent;
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .text-danger:hover {
@@ -3550,7 +3575,7 @@ textarea.title-input {
 }
 
 .task-state.blocked {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 600;
 }
 
@@ -3560,7 +3585,7 @@ textarea.title-input {
 }
 
 .task-glyph.blocked {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .free-cell {
@@ -3701,12 +3726,6 @@ textarea.title-input {
 .notes-input {
   font-size: 13px;
   line-height: 1.55;
-}
-
-.form-error {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--danger);
 }
 
 @media (max-width: 860px) {
@@ -3901,7 +3920,7 @@ textarea.title-input {
 }
 
 .form-hint.warn {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .row.edit-row.type-row {
@@ -4034,7 +4053,7 @@ textarea.title-input {
 }
 
 .field-error .icon {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .form-note {
