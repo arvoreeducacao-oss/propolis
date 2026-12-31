@@ -10,6 +10,7 @@ import { RecordInput } from '../components/record-picker.js'
 import { FormSkeleton } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useI18n } from '../i18n.js'
+import { feel } from '../phone/touch.js'
 import { useRouter } from '../router.js'
 
 const PRIORITIES = ['high', 'medium', 'low'] as const
@@ -110,6 +111,7 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
     if (problem) {
       setAttempts(attempts + 1)
       document.getElementById(problem)?.focus()
+      feel('wrong')
       return
     }
     setBusy(true)
@@ -134,9 +136,11 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
       }
       const created = await api<Request>('/requests', { method: 'POST', body })
       await reloadBoards()
+      feel('done')
       navigate(`/r/${encodeURIComponent(created.id)}`, { replace: compact })
     } catch (error) {
       setIssues(error instanceof ApiError && error.issues.length > 0 ? error.issues : [t('new.error')])
+      feel('wrong')
       setBusy(false)
     }
   }

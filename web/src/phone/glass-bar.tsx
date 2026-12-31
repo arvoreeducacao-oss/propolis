@@ -24,13 +24,15 @@ export function GlassBar({
   label,
   items,
   active,
+  onStep,
   onPick,
   action,
 }: {
   label: string
   items: readonly GlassBarItem[]
   active: string
-  onPick: (id: string) => void
+  onStep: () => void
+  onPick: (id: string, dragged: boolean) => void
   action: { label: string; icon: ReactNode; onPick: () => void }
 }) {
   const nav = useRef<HTMLElement>(null)
@@ -38,9 +40,9 @@ export function GlassBar({
   const lens = useRef<HTMLDivElement>(null)
   const faces = useRef<HTMLDivElement>(null)
   const glass = useRef<GlassLens | null>(null)
-  const latest = useRef({ items, onPick })
+  const latest = useRef({ items, onStep, onPick })
   useLayoutEffect(() => {
-    latest.current = { items, onPick }
+    latest.current = { items, onStep, onPick }
   })
   const count = items.length
   const index = Math.max(
@@ -55,9 +57,10 @@ export function GlassBar({
       lens: lens.current,
       faces: faces.current,
       count,
-      onPick: (at) => {
+      onStep: () => latest.current.onStep(),
+      onPick: (at, dragged) => {
         const item = latest.current.items[at]
-        if (item) latest.current.onPick(item.id)
+        if (item) latest.current.onPick(item.id, dragged)
       },
     })
     glass.current = made
@@ -79,10 +82,11 @@ export function GlassBar({
               className="glass-bar-item"
               aria-current={item.id === active ? 'page' : undefined}
               draggable={false}
+              data-touch="none"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return
                 event.preventDefault()
-                onPick(item.id)
+                onPick(item.id, false)
               }}
             >
               <Face item={item} on={item.id === active} />
@@ -99,7 +103,13 @@ export function GlassBar({
           </div>
         </div>
       </nav>
-      <button type="button" className="glass glass-round" aria-label={action.label} onClick={action.onPick}>
+      <button
+        type="button"
+        className="glass glass-round"
+        aria-label={action.label}
+        data-touch="tap"
+        onClick={action.onPick}
+      >
         {action.icon}
       </button>
     </div>

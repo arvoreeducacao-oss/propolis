@@ -5,6 +5,7 @@ import { AgentAvatar, Toggle } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { isHttpUrl } from '../format.js'
 import { useI18n } from '../i18n.js'
+import { copyText } from '../phone/touch.js'
 
 type Agent = NonNullable<Board['settings']['agent']>
 
@@ -247,7 +248,7 @@ export function AgentSection({
           type="button"
           className="button small"
           onClick={async () => {
-            await navigator.clipboard.writeText(config.mcpUrl)
+            await copyText(config.mcpUrl)
             setCopied(true)
             setTimeout(() => setCopied(false), 1800)
           }}

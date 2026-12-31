@@ -50,6 +50,7 @@ export function InitiativeBar({
                 type="button"
                 className="menu-item"
                 aria-current={candidate.id === initiative.id ? 'page' : undefined}
+                data-touch="pick"
                 onClick={() => {
                   close()
                   if (candidate.id !== initiative.id)
@@ -66,6 +67,7 @@ export function InitiativeBar({
             <button
               type="button"
               className="menu-item"
+              aria-haspopup="dialog"
               onClick={() => {
                 close()
                 onNewInitiative()
@@ -111,6 +113,7 @@ export function InitiativeBar({
             <button
               type="button"
               className="menu-item"
+              aria-haspopup="dialog"
               onClick={() => {
                 close()
                 onAbout()
@@ -207,6 +210,7 @@ export function WeekPager({
                   key={milestone.id}
                   type="button"
                   className="milestone-chip"
+                  aria-haspopup="dialog"
                   onClick={() => onMilestone(milestone)}
                 >
                   <span className="milestone-title">

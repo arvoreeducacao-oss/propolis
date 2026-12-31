@@ -6,6 +6,7 @@ import { Popover } from './popover.js'
 export interface MoreAction {
   icon: IconName
   text: string
+  opens?: 'dialog'
   onPick: () => void
 }
 
@@ -40,6 +41,7 @@ export function MoreMenu({ actions }: { actions: MoreAction[] }) {
               key={action.text}
               type="button"
               className="menu-item"
+              aria-haspopup={action.opens}
               onClick={() => {
                 setOpen(false)
                 action.onPick()

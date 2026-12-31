@@ -15,7 +15,7 @@ import { ago, dateTime, isHttpUrl } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { Link } from '../router.js'
-import { useSaves } from '../saves.js'
+import { type SaveOptions, useSaves } from '../saves.js'
 import { longDate, mondayOf, weeksBetween } from '../weeks.js'
 import { TASK_STATUS_LIST } from './initiatives.js'
 
@@ -79,13 +79,14 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
     await detail.reload()
   }
 
-  const patch = (place: string, text: string, body: Record<string, unknown>) =>
-    save(place, text, () => mutate('', 'PATCH', body))
+  const patch = (place: string, text: string, body: Record<string, unknown>, options?: SaveOptions) =>
+    save(place, text, () => mutate('', 'PATCH', body), options)
 
   const patchField = (label: MessageKey, body: Record<string, unknown>) =>
     patch(label, t('save.field', { field: t(label) }), body)
 
-  const setStatus = (status: string) => patch('status', t('save.status'), { status })
+  const setStatus = (status: string, options?: SaveOptions) =>
+    patch('status', t('save.status'), { status }, options)
 
   const write = (
     place: string,
@@ -310,11 +311,19 @@ export function InitiativeTaskPage({ initiativeId, number }: { initiativeId: str
         </div>
         <span className="spacer" />
         {task.status === 'done' ? (
-          <button type="button" className="button small" onClick={() => setStatus('todo')}>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => setStatus('todo', { confirms: true })}
+          >
             {t('task.reopen')}
           </button>
         ) : (
-          <button type="button" className="button small" onClick={() => setStatus('done')}>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => setStatus('done', { confirms: true })}
+          >
             <Icon name="check" size={15} />
             {t('task.markDone')}
           </button>

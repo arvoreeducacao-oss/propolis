@@ -22,6 +22,7 @@ import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { useKept } from '../kept.js'
 import { useCreate } from '../phone/create.js'
+import { feel } from '../phone/touch.js'
 import { Link, useRouter } from '../router.js'
 import { useSaves } from '../saves.js'
 import {
@@ -95,7 +96,12 @@ export function InitiativesIndex() {
           icon="calendar"
           title={t('init.emptyTitle')}
           actions={
-            <button type="button" className="button primary" onClick={() => setCreating(true)}>
+            <button
+              type="button"
+              className="button primary"
+              aria-haspopup="dialog"
+              onClick={() => setCreating(true)}
+            >
               <Icon name="plus" size={15} />
               {t('init.new')}
             </button>
@@ -465,10 +471,12 @@ function NewInitiativeSheet({ onClose }: { onClose: () => void }) {
         method: 'POST',
         body: { name: name.trim(), startsOn, endsOn },
       })
+      feel('done')
       onClose()
       navigate(`/initiatives/${encodeURIComponent(created.id)}`)
     } catch {
       setError(true)
+      feel('wrong')
     }
   }
 
@@ -565,9 +573,11 @@ function NewTaskSheet({
         },
       })
       await onCreated()
+      feel('done')
       onClose()
     } catch {
       setError(true)
+      feel('wrong')
     }
   }
 
@@ -861,7 +871,7 @@ function InitiativeSheet({
       <div className="field-group">
         <div className="label-row">
           <span className="label">{t('init.milestones')}</span>
-          <button type="button" className="button tiny" onClick={onNewMilestone}>
+          <button type="button" className="button tiny" aria-haspopup="dialog" onClick={onNewMilestone}>
             <Icon name="plus" size={12} />
             {t('init.newMilestone')}
           </button>
@@ -941,9 +951,11 @@ export function MilestoneSheet({
         })
       }
       await onChange()
+      feel('done')
       onClose()
     } catch {
       setError(true)
+      feel('wrong')
     }
   }
 

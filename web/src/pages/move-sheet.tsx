@@ -5,6 +5,7 @@ import { Issues } from '../components/issues.js'
 import { AgentAvatar, Sheet } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useI18n } from '../i18n.js'
+import { feel } from '../phone/touch.js'
 import { useRouter } from '../router.js'
 
 export function MoveSheet({ request, onClose }: { request: Request; onClose: () => void }) {
@@ -31,10 +32,12 @@ export function MoveSheet({ request, onClose }: { request: Request; onClose: () 
         body: { boardId: targetBoard.id, reason: reason.trim() || undefined },
       })
       await reloadBoards()
+      feel('done')
       navigate(`/r/${encodeURIComponent(moved.id)}`)
       onClose()
     } catch {
       setFailed(true)
+      feel('wrong')
       setBusy(false)
     }
   }

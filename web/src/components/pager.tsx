@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
+import { feel } from '../phone/touch.js'
 
 export interface PagerPage {
   key: string
@@ -87,7 +88,9 @@ export function Pager({
     if (target && target.index !== shown && Date.now() < target.until) return
     heading.current = undefined
     const page = pages[shown]
-    if (page && page.key !== active) onChange(page.key)
+    if (!page || page.key === active) return
+    feel('pick')
+    onChange(page.key)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

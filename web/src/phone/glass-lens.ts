@@ -12,7 +12,7 @@ import {
 
 export type GlassLens = { select: (index: number) => void; stop: () => void }
 
-type Press = { id: number; from: number; moved: boolean; over: number }
+type Press = { id: number; from: number; moved: boolean; over: number; felt: number }
 
 const dragPx = 6
 const clickAfterMs = 120
@@ -27,6 +27,7 @@ export function createGlassLens({
   lens,
   faces,
   count,
+  onStep,
   onPick,
 }: {
   nav: HTMLElement
@@ -34,6 +35,7 @@ export function createGlassLens({
   lens: HTMLElement
   faces: HTMLElement
   count: number
+  onStep: () => void
   onPick: (index: number, dragged: boolean) => void
 }): GlassLens {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -96,6 +98,10 @@ export function createGlassLens({
     const over = nearestSlot(at, count)
     state.place.to = reachableSlot(at, count)
     press.over = over
+    if (press.moved && press.felt !== over) {
+      press.felt = over
+      onStep()
+    }
     run()
   }
 
@@ -127,7 +133,7 @@ export function createGlassLens({
       if (!state || width === 0 || press || !event.isPrimary || event.button !== 0) return
       if (event.metaKey || event.ctrlKey || event.shiftKey) return
       handled = false
-      press = { id: event.pointerId, from: event.clientX, moved: false, over: current }
+      press = { id: event.pointerId, from: event.clientX, moved: false, over: current, felt: current }
       state.lift.to = 1
       follow(event.clientX)
     },
