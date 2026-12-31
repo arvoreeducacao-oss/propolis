@@ -70,7 +70,7 @@ export function PropertySelect({
   clearText?: string
   readOnly?: boolean
   chip?: boolean
-  onChange: (next: string) => void | Promise<void>
+  onChange: (next: string) => unknown
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -168,7 +168,7 @@ export function PropertyText({
   value: string
   placeholder: string
   readOnly?: boolean
-  onSave: (next: string) => void | Promise<void>
+  onSave: (next: string) => unknown
 }) {
   const id = useId()
   const [draft, setDraft] = useState(value)

@@ -13,6 +13,7 @@ import {
 import { useCompact } from '../compact.js'
 import { Bar } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
+import { Issues } from '../components/issues.js'
 import { TypeDot } from '../components/property.js'
 import { MilestoneDot, TaskCard, type TaskView } from '../components/task-card.js'
 import { Avatar, BarSkeleton, Empty, EmptyState, Sheet } from '../components/ui.js'
@@ -21,6 +22,7 @@ import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { useKept } from '../kept.js'
 import { Link, useRouter } from '../router.js'
+import { useSaves } from '../saves.js'
 import {
   addWeeks,
   defaultWindowStart,
@@ -454,6 +456,7 @@ function NewInitiativeSheet({ onClose }: { onClose: () => void }) {
   const valid = name.trim().length > 0 && startsOn && endsOn && endsOn >= startsOn
 
   const create = async () => {
+    setError(false)
     try {
       const created = await api<{ id: string }>('/initiatives', {
         method: 'POST',
@@ -514,11 +517,7 @@ function NewInitiativeSheet({ onClose }: { onClose: () => void }) {
           />
         </div>
       </div>
-      {error ? (
-        <p className="form-error" role="alert">
-          {t('common.error')}
-        </p>
-      ) : null}
+      <Issues issues={error ? [t('common.error')] : []} />
     </Sheet>
   )
 }
@@ -551,6 +550,7 @@ function NewTaskSheet({
   const [error, setError] = useState(false)
 
   const create = async () => {
+    setError(false)
     try {
       await api(`/initiatives/${encodeURIComponent(initiative.id)}/tasks`, {
         method: 'POST',
@@ -644,11 +644,7 @@ function NewTaskSheet({
           ))}
         </select>
       </div>
-      {error ? (
-        <p className="form-error" role="alert">
-          {t('common.error')}
-        </p>
-      ) : null}
+      <Issues issues={error ? [t('common.error')] : []} />
     </Sheet>
   )
 }
@@ -670,39 +666,43 @@ function InitiativeSheet({
   const [description, setDescription] = useState(initiative.description)
   const [newStream, setNewStream] = useState('')
   const [newLink, setNewLink] = useState('')
+  const { save, failed } = useSaves()
   const base = `/initiatives/${encodeURIComponent(initiative.id)}`
 
-  const patch = async (body: Record<string, unknown>) => {
-    await api(base, { method: 'PATCH', body })
+  const send = async (path: string, method: string, body: unknown) => {
+    await api(`${base}${path}`, { method, body })
     await onChange()
   }
 
+  const patch = (label: MessageKey, body: Record<string, unknown>) =>
+    save(label, t('save.field', { field: t(label) }), () => send('', 'PATCH', body))
+
+  const setLinks = (links: InitiativeWithCounts['links']) =>
+    save('links', t('save.links'), () => send('', 'PATCH', { links }), { retry: false })
+
   const addStream = async () => {
-    if (!newStream.trim()) return
-    await api(`${base}/streams`, { method: 'POST', body: { name: newStream.trim() } })
-    setNewStream('')
-    await onChange()
+    const name = newStream.trim()
+    if (!name) return
+    const added = await save('streams', t('save.streams'), () => send('/streams', 'POST', { name }), {
+      retry: false,
+    })
+    if (added) setNewStream('')
   }
 
   const renameStream = async (stream: Stream, value: string) => {
-    if (!value.trim() || value.trim() === stream.name) return
-    await api(`${base}/streams/${encodeURIComponent(stream.id)}`, {
-      method: 'PATCH',
-      body: { name: value.trim() },
-    })
-    await onChange()
+    const name = value.trim()
+    if (!name || name === stream.name) return
+    await save('stream', t('save.field', { field: t('init.streamName') }), () =>
+      send(`/streams/${encodeURIComponent(stream.id)}`, 'PATCH', { name }),
+    )
   }
 
   const addLink = async () => {
     const url = newLink.trim()
-    if (!url) return
-    await patch({ links: [...initiative.links, { url, title: url }] })
-    setNewLink('')
+    if (url && (await setLinks([...initiative.links, { url, title: url }]))) setNewLink('')
   }
 
-  const removeLink = async (index: number) => {
-    await patch({ links: initiative.links.filter((_, position) => position !== index) })
-  }
+  const removeLink = (index: number) => setLinks(initiative.links.filter((_, position) => position !== index))
 
   return (
     <Sheet title={initiative.name} lede={t('init.aboutLede')} onClose={onClose}>
@@ -716,9 +716,10 @@ function InitiativeSheet({
           value={name}
           onChange={(event) => setName(event.target.value)}
           onBlur={() => {
-            if (name.trim() && name.trim() !== initiative.name) void patch({ name: name.trim() })
+            if (name.trim() && name.trim() !== initiative.name) void patch('init.name', { name: name.trim() })
           }}
         />
+        {failed('init.name')}
       </div>
       <div className="field-pair">
         <div className="field-group">
@@ -732,7 +733,7 @@ function InitiativeSheet({
             defaultValue={initiative.startsOn}
             onBlur={(event) => {
               if (event.target.value && event.target.value !== initiative.startsOn)
-                void patch({ startsOn: event.target.value })
+                void patch('init.startsOn', { startsOn: event.target.value })
             }}
           />
         </div>
@@ -747,11 +748,12 @@ function InitiativeSheet({
             defaultValue={initiative.endsOn}
             onBlur={(event) => {
               if (event.target.value && event.target.value !== initiative.endsOn)
-                void patch({ endsOn: event.target.value })
+                void patch('init.endsOn', { endsOn: event.target.value })
             }}
           />
         </div>
       </div>
+      {failed('init.startsOn', 'init.endsOn')}
       <div className="field-group">
         <label className="label" htmlFor="about-status">
           {t('init.status')}
@@ -760,11 +762,12 @@ function InitiativeSheet({
           id="about-status"
           className="input"
           value={initiative.status}
-          onChange={(event) => void patch({ status: event.target.value })}
+          onChange={(event) => void patch('init.status', { status: event.target.value })}
         >
           <option value="active">{t('init.status.active')}</option>
           <option value="archived">{t('init.status.archived')}</option>
         </select>
+        {failed('init.status')}
       </div>
       <div className="field-group">
         <label className="label" htmlFor="about-notes">
@@ -778,9 +781,10 @@ function InitiativeSheet({
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           onBlur={() => {
-            if (description !== initiative.description) void patch({ description })
+            if (description !== initiative.description) void patch('init.notes', { description })
           }}
         />
+        {failed('init.notes')}
       </div>
 
       <div className="field-group">
@@ -812,6 +816,7 @@ function InitiativeSheet({
             />
           </div>
         </div>
+        {failed('stream', 'streams')}
       </div>
 
       <div className="field-group">
@@ -847,6 +852,7 @@ function InitiativeSheet({
             />
           </div>
         </div>
+        {failed('links')}
       </div>
 
       <div className="field-group">
@@ -901,6 +907,7 @@ export function MilestoneSheet({
   const [error, setError] = useState(false)
 
   const save = async () => {
+    setError(false)
     try {
       if (milestone) {
         await api(`/milestones/${encodeURIComponent(milestone.id)}`, {
@@ -1044,11 +1051,7 @@ export function MilestoneSheet({
           {t('ms.shared')}
         </label>
       )}
-      {error ? (
-        <p className="form-error" role="alert">
-          {t('common.error')}
-        </p>
-      ) : null}
+      <Issues issues={error ? [t('common.error')] : []} />
     </Sheet>
   )
 }

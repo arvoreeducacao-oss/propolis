@@ -5,6 +5,7 @@ import { useAppData } from '../data.js'
 import { dateTime } from '../format.js'
 import { useApi } from '../hooks.js'
 import { useI18n } from '../i18n.js'
+import { useSaves } from '../saves.js'
 
 export function TokensSheet({
   boardId,
@@ -22,24 +23,35 @@ export function TokensSheet({
   const [scope, setScope] = useState(boardId)
   const [created, setCreated] = useState<string | undefined>(undefined)
   const [copied, setCopied] = useState(false)
+  const { save, failed } = useSaves()
   const active = (tokens.data ?? []).filter((token) => !token.revokedAt)
 
   const create = async () => {
     if (!name.trim()) return
-    const result = await api<{ token: string }>('/tokens', {
-      method: 'POST',
-      body: { name: name.trim(), boardId: scope || undefined },
-    })
-    setCreated(result.token)
+    const made = await save(
+      'create',
+      t('save.token'),
+      async () => {
+        const result = await api<{ token: string }>('/tokens', {
+          method: 'POST',
+          body: { name: name.trim(), boardId: scope || undefined },
+        })
+        setCreated(result.token)
+      },
+      { retry: false },
+    )
+    if (!made) return
     setName('')
     await tokens.reload()
     onChange()
   }
 
   const revoke = async (id: string) => {
-    await api(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    await tokens.reload()
-    onChange()
+    await save('revoke', t('save.revoke'), async () => {
+      await api(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      await tokens.reload()
+      onChange()
+    })
   }
 
   return (
@@ -79,6 +91,7 @@ export function TokensSheet({
         <button type="button" className="button primary" disabled={!name.trim()} onClick={create}>
           {t('tokens.create')}
         </button>
+        {failed('create')}
       </div>
       {created ? (
         <div className="preview token-once" role="status">
@@ -113,6 +126,7 @@ export function TokensSheet({
           </div>
         ))}
       </div>
+      {failed('revoke')}
     </Sheet>
   )
 }

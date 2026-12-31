@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 import { fieldApplies, readList } from '../../../src/domain/field-rules.js'
 import { isBotPerson } from '../agent.js'
 import { type Activity, api, type Request, type RequestDetail } from '../api.js'
@@ -20,6 +20,7 @@ import { ago, dateTime, slackLink } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { Link } from '../router.js'
+import { useSaves } from '../saves.js'
 import { glyphStage, RESOLUTIONS, resolutionText, stagesOf, stageText } from '../stages.js'
 import { ApprovalPanel, pendingApprovalsOf } from './approval-panel.js'
 import { MoveSheet } from './move-sheet.js'
@@ -51,11 +52,13 @@ function Handoff({
   open,
   onToggle,
   actions,
+  problem,
 }: {
   handoff: Activity
   open: boolean
   onToggle: () => void
   actions: ReactNode
+  problem: ReactNode
 }) {
   const { t } = useI18n()
   const [copied, setCopied] = useState(false)
@@ -104,6 +107,7 @@ function Handoff({
           ) : null}
         </>
       ) : null}
+      {problem}
     </section>
   )
 }
@@ -118,6 +122,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [handoffChoice, setHandoffChoice] = useState<boolean | undefined>(undefined)
+  const { save, failed } = useSaves()
 
   const request = detail.data?.request
 
@@ -139,6 +144,12 @@ export function RequestPage({ requestId }: { requestId: string }) {
     await api(`${base}${path}`, { method, body })
     await refresh()
   }
+
+  const setStage = (body: { stage: string; resolution?: string }, text: MessageKey, place = 'stage') =>
+    save(place, t(text), () => mutate('/stage', 'POST', body))
+
+  const setField = (label: string, place: string, body: Record<string, unknown>) =>
+    save(place, t('save.field', { field: label }), () => mutate('', 'PATCH', body))
 
   const requester = personById(request.requesterId)
   const members = board?.settings.access?.members
@@ -167,25 +178,36 @@ export function RequestPage({ requestId }: { requestId: string }) {
     (field) => isListed(field) && (canManage || Boolean(request.fields[field.key])),
   )
   const sideFields = shownFields.filter((field) => !isListed(field))
+  const sidePlaces = [
+    'stage',
+    'resolution',
+    'priority',
+    'owner',
+    'type',
+    ...sideFields.map((field) => `field.${field.key}`),
+  ]
 
   const send = async () => {
     const value = draft.trim()
     if (!value || sending) return
     setSending(true)
-    try {
-      await mutate('/messages', 'POST', { text: value, internal: target === 'internal' })
-      setDraft('')
-    } finally {
-      setSending(false)
-    }
+    const internal = target === 'internal'
+    const sent = await save(
+      'message',
+      t(internal ? 'save.note' : 'save.reply'),
+      () => mutate('/messages', 'POST', { text: value, internal }),
+      { retry: false },
+    )
+    if (sent) setDraft('')
+    setSending(false)
   }
 
   const discard = async () => {
     if (window.confirm(t('req.discardConfirm')))
-      await mutate('/stage', 'POST', { stage: 'done', resolution: 'canceled' })
+      await setStage({ stage: 'done', resolution: 'canceled' }, 'save.discard')
   }
 
-  const reopen = () => mutate('/stage', 'POST', { stage: 'new' })
+  const reopen = () => setStage({ stage: 'new' }, 'save.reopen')
 
   const actions: MoreAction[] = canManage
     ? [
@@ -219,6 +241,9 @@ export function RequestPage({ requestId }: { requestId: string }) {
             ? 'origin.import'
             : 'origin.board'
 
+  const saveField = (field: (typeof definitions)[number], fields: Record<string, string>) =>
+    setField(field.label, `field.${field.key}`, { fields })
+
   const stageField = (chip = false) => (
     <PropertySelect
       chip={chip}
@@ -231,7 +256,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
       }))}
       readOnly={!canManage}
       onChange={(stage) =>
-        mutate('/stage', 'POST', { stage, resolution: stage === 'done' ? 'resolved' : undefined })
+        setStage({ stage, resolution: stage === 'done' ? 'resolved' : undefined }, 'save.stage')
       }
     />
   )
@@ -247,7 +272,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
         glyph: <PriorityGlyph level={priority} />,
       }))}
       readOnly={!canManage}
-      onChange={(priority) => mutate('', 'PATCH', { priority })}
+      onChange={(priority) => save('priority', t('save.priority'), () => mutate('', 'PATCH', { priority }))}
     />
   )
 
@@ -264,7 +289,9 @@ export function RequestPage({ requestId }: { requestId: string }) {
         glyph: <Avatar person={person} size="sm" />,
       }))}
       readOnly={!canManage}
-      onChange={(ownerId) => mutate('/owner', 'POST', { ownerId: ownerId || null })}
+      onChange={(ownerId) =>
+        save('owner', t('save.owner'), () => mutate('/owner', 'POST', { ownerId: ownerId || null }))
+      }
     />
   )
 
@@ -272,6 +299,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
     <>
       <div className="side-group props">
         {stageField()}
+        {failed('stage')}
         {done ? (
           <PropertySelect
             label={t('side.resolution')}
@@ -282,11 +310,16 @@ export function RequestPage({ requestId }: { requestId: string }) {
               glyph: <Icon name="check-circle" size={14} />,
             }))}
             readOnly={!canManage}
-            onChange={(resolution) => mutate('/stage', 'POST', { stage: 'done', resolution })}
+            onChange={(resolution) =>
+              setStage({ stage: 'done', resolution }, 'save.resolution', 'resolution')
+            }
           />
         ) : null}
+        {failed('resolution')}
         {priorityField()}
+        {failed('priority')}
         {ownerField()}
+        {failed('owner')}
         <PropertyRow label={t('side.requester')}>
           <div className="prop-static">
             {isBotPerson(board, requester) ? (
@@ -314,50 +347,51 @@ export function RequestPage({ requestId }: { requestId: string }) {
                   glyph: <TypeDot color={option.color} />,
                 }))}
                 readOnly={!canManage}
-                onChange={(type) => mutate('', 'PATCH', { type })}
+                onChange={(type) => setField(t('side.type'), 'type', { type })}
               />
             ) : null}
-            {sideFields.map((field) =>
-              field.kind === 'select' || field.kind === 'person' ? (
-                <PropertySelect
-                  key={field.key}
-                  label={field.label}
-                  value={request.fields[field.key] || undefined}
-                  placeholder={t('prop.empty')}
-                  clearText={t('common.none')}
-                  options={
-                    field.kind === 'select'
-                      ? (field.options ?? []).map((option) => ({ key: option.value, text: option.label }))
-                      : people.map((person) => ({
-                          key: person.id,
-                          text: person.name,
-                          glyph: <Avatar person={person} size="sm" />,
-                        }))
-                  }
-                  readOnly={!canManage}
-                  onChange={(value) => mutate('', 'PATCH', { fields: { [field.key]: value } })}
-                />
-              ) : field.kind === 'record' ? (
-                <PropertyRecord
-                  key={field.key}
-                  boardId={board.id}
-                  field={field}
-                  value={request.fields[field.key] || undefined}
-                  readOnly={!canManage}
-                  onChange={(fields) => mutate('', 'PATCH', { fields })}
-                />
-              ) : (
-                <PropertyText
-                  key={field.key}
-                  label={field.label}
-                  type={field.kind === 'date' ? 'date' : 'text'}
-                  value={request.fields[field.key] ?? ''}
-                  placeholder={t('prop.empty')}
-                  readOnly={!canManage || field.kind === 'list'}
-                  onSave={(value) => mutate('', 'PATCH', { fields: { [field.key]: value } })}
-                />
-              ),
-            )}
+            {failed('type')}
+            {sideFields.map((field) => (
+              <Fragment key={field.key}>
+                {field.kind === 'select' || field.kind === 'person' ? (
+                  <PropertySelect
+                    label={field.label}
+                    value={request.fields[field.key] || undefined}
+                    placeholder={t('prop.empty')}
+                    clearText={t('common.none')}
+                    options={
+                      field.kind === 'select'
+                        ? (field.options ?? []).map((option) => ({ key: option.value, text: option.label }))
+                        : people.map((person) => ({
+                            key: person.id,
+                            text: person.name,
+                            glyph: <Avatar person={person} size="sm" />,
+                          }))
+                    }
+                    readOnly={!canManage}
+                    onChange={(value) => saveField(field, { [field.key]: value })}
+                  />
+                ) : field.kind === 'record' ? (
+                  <PropertyRecord
+                    boardId={board.id}
+                    field={field}
+                    value={request.fields[field.key] || undefined}
+                    readOnly={!canManage}
+                    onChange={(fields) => saveField(field, fields)}
+                  />
+                ) : (
+                  <PropertyText
+                    label={field.label}
+                    type={field.kind === 'date' ? 'date' : 'text'}
+                    value={request.fields[field.key] ?? ''}
+                    placeholder={t('prop.empty')}
+                    readOnly={!canManage || field.kind === 'list'}
+                    onSave={(value) => saveField(field, { [field.key]: value })}
+                  />
+                )}
+                {failed(`field.${field.key}`)}
+              </Fragment>
+            ))}
           </div>
         </>
       ) : null}
@@ -471,8 +505,9 @@ export function RequestPage({ requestId }: { requestId: string }) {
               label={t('req.titleEdit')}
               value={request.title}
               readOnly={!canManage}
-              onSave={(title) => void mutate('', 'PATCH', { title })}
+              onSave={(title) => void save('title', t('save.title'), () => mutate('', 'PATCH', { title }))}
             />
+            {failed('title')}
             <nav className="trail" aria-label={t('req.trail')}>
               <Icon name={request.slack ? 'slack' : 'file'} size={13} />
               {t(trailSource)}
@@ -497,6 +532,7 @@ export function RequestPage({ requestId }: { requestId: string }) {
                 </>
               }
               details={details}
+              problems={failed(...sidePlaces)}
             />
           </div>
 
@@ -516,12 +552,15 @@ export function RequestPage({ requestId }: { requestId: string }) {
               handoff={handoff}
               open={handoffOpen}
               onToggle={() => setHandoffChoice(!handoffOpen)}
+              problem={done ? null : failed('complete')}
               actions={
                 done ? null : (
                   <button
                     type="button"
                     className="button small"
-                    onClick={() => mutate('/stage', 'POST', { stage: 'done', resolution: 'resolved' })}
+                    onClick={() =>
+                      setStage({ stage: 'done', resolution: 'resolved' }, 'save.complete', 'complete')
+                    }
                   >
                     <Icon name="check" size={15} />
                     {t('handoff.complete')}
@@ -596,13 +635,15 @@ export function RequestPage({ requestId }: { requestId: string }) {
                 </button>
               </fieldset>
             ) : null}
-            <span className="muted small-text">
-              {target === 'internal'
-                ? t('composer.internalHint')
-                : hasThread
-                  ? t('composer.asYou')
-                  : t('composer.hereOnly')}
-            </span>
+            {failed('message') ?? (
+              <span className="muted small-text">
+                {target === 'internal'
+                  ? t('composer.internalHint')
+                  : hasThread
+                    ? t('composer.asYou')
+                    : t('composer.hereOnly')}
+              </span>
+            )}
           </Composer>
         </div>
 

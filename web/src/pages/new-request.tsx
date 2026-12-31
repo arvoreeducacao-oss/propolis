@@ -4,6 +4,7 @@ import { ApiError, api, type Board, type Request } from '../api.js'
 import { useCompact } from '../compact.js'
 import { Bar } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
+import { Issues } from '../components/issues.js'
 import { FieldError, firstListProblem, ListEditor } from '../components/list-field.js'
 import { RecordInput } from '../components/record-picker.js'
 import { FormSkeleton } from '../components/ui.js'
@@ -323,13 +324,7 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
             </section>
           ) : null}
           {chosenType?.note ? <p className="form-note">{chosenType.note}</p> : null}
-          {issues.length > 0 ? (
-            <div className="error" role="alert">
-              {issues.map((issue) => (
-                <div key={issue}>{issue}</div>
-              ))}
-            </div>
-          ) : null}
+          <Issues issues={issues} />
           <div className="form-submit">
             <button type="submit" className="button primary" disabled={busy || (asksTitle && !title.trim())}>
               <Icon name="plus" size={15} />

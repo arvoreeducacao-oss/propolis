@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type BoardWithCount, type Request } from '../api.js'
 import { agentPicture } from '../agent.js'
+import { Issues } from '../components/issues.js'
 import { AgentAvatar, Sheet } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useI18n } from '../i18n.js'
@@ -101,11 +102,7 @@ export function MoveSheet({ request, onClose }: { request: Request; onClose: () 
           {targetBoard && !targetBoard.restricted && leavesRestricted ? (
             <p className="form-hint warn">{t('move.opens', { board: targetBoard.name })}</p>
           ) : null}
-          {failed ? (
-            <p className="error" role="alert">
-              {t('common.error')}
-            </p>
-          ) : null}
+          <Issues issues={failed ? [t('common.error')] : []} />
         </>
       )}
     </Sheet>

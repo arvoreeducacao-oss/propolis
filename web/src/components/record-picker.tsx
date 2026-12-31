@@ -104,7 +104,7 @@ export function PropertyRecord({
   field: Field
   value?: string
   readOnly?: boolean
-  onChange: (fields: Fields) => void | Promise<void>
+  onChange: (fields: Fields) => unknown
 }) {
   const { t } = useI18n()
   if (readOnly) {
@@ -172,7 +172,7 @@ function RecordButton({
   boardId: string
   field: Field
   value?: string
-  onChange: (fields: Fields) => void | Promise<void>
+  onChange: (fields: Fields) => unknown
 }) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
