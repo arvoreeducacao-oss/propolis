@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openTestDatabase } from '../db/test-database.js'
-import { createBoard } from '../domain/boards.js'
+import { readsRequest } from '../domain/access.js'
+import { createBoard, getBoardOrThrow, updateBoard } from '../domain/boards.js'
 import { clearRequestEventListeners, onRequestEvent } from '../domain/events.js'
 import { upsertSlackPerson } from '../domain/people.js'
 import { addMessage, findRequestBySlackThread, getRequest, listActivities } from '../domain/requests.js'
@@ -44,7 +45,7 @@ function fakeApi(name: string, posts: SentPost[], delayMs = 0): SlackApi {
   }
 }
 
-function connections(options: { mainDelayMs?: number } = {}) {
+function connections(options: { mainDelayMs?: number; boards?: string[] } = {}) {
   const posts: SentPost[] = []
   const pending = createPendingWork()
   const messages = messagesFor('en')
@@ -54,7 +55,7 @@ function connections(options: { mainDelayMs?: number } = {}) {
     botUserId: 'U0MAINBOT',
     messages,
     pending,
-    hostedBoards: new Set(['tech']),
+    hostedBoards: new Set(options.boards ?? ['tech']),
   })
   const tech = createHandlers({
     api: fakeApi('tech', posts),
@@ -62,13 +63,32 @@ function connections(options: { mainDelayMs?: number } = {}) {
     botUserId: 'U0TECHBOT',
     messages,
     pending,
-    board: 'tech',
+    boards: options.boards ?? ['tech'],
   })
   onRequestEvent(main.onRequestEvent)
   return { main, tech, posts }
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+function createPrivateBoard(slackApp: Record<string, string> = {}) {
+  createBoard({
+    id: 'tech-private',
+    name: 'Tech private',
+    prefix: 'PRV-',
+    settings: {
+      access: { members: ['slack:U0MEMBER1'] },
+      inputs: {
+        slackDirectMessages: true,
+        slackApp: { botTokenEnv: 'PROPOLIS_SLACK_TEST_TECH_BOT_TOKEN', ...slackApp },
+      },
+    } as never,
+  })
+  const tech = getBoardOrThrow('tech')
+  updateBoard('tech', {
+    settings: { ...tech.settings, inputs: { ...tech.settings.inputs, slackDirectMessages: false } },
+  })
+}
 
 describe('a board served by its own Slack app connection', () => {
   beforeEach(() => {
@@ -102,9 +122,52 @@ describe('a board served by its own Slack app connection', () => {
   })
 
   it('lists the boards whose own app has both tokens set', () => {
-    expect(hostedBoardApps()).toEqual([{ boardId: 'tech', botToken: 'xoxb-tech', appToken: 'xapp-tech' }])
+    expect(hostedBoardApps()).toEqual([{ boardIds: ['tech'], botToken: 'xoxb-tech', appToken: 'xapp-tech' }])
     delete process.env.PROPOLIS_SLACK_TEST_TECH_APP_TOKEN
     expect(hostedBoardApps()).toEqual([])
+  })
+
+  it('opens one connection for all the boards that name the same app', () => {
+    createPrivateBoard()
+    expect(hostedBoardApps()).toEqual([
+      { boardIds: ['tech', 'tech-private'], botToken: 'xoxb-tech', appToken: 'xapp-tech' },
+    ])
+  })
+
+  it('does not open a second connection when two boards repeat the same tokens', () => {
+    createPrivateBoard({ appTokenEnv: 'PROPOLIS_SLACK_TEST_TECH_APP_TOKEN' })
+    expect(hostedBoardApps()).toEqual([
+      { boardIds: ['tech', 'tech-private'], botToken: 'xoxb-tech', appToken: 'xapp-tech' },
+    ])
+  })
+
+  it('leaves out a board whose app is connected by another service', () => {
+    createPrivateBoard({ relaySecretEnv: 'PROPOLIS_SLACK_TEST_TECH_RELAY_SECRET' })
+    expect(hostedBoardApps().map((app) => app.boardIds)).toEqual([['tech']])
+  })
+
+  it('keeps a direct message private in the restricted board that shares the app', async () => {
+    createPrivateBoard()
+    const { main, tech, posts } = connections({ boards: ['tech', 'tech-private'] })
+    const direct = { channel: 'D0TECHDM01', channel_type: 'im', user: 'U0PERSON1' }
+    await tech.onMessage({ ...direct, ts: '200.1', text: 'Make me a video' })
+    await tech.onMessage({ ...direct, ts: '200.2', thread_ts: '200.1', text: 'With music' })
+    await main.onMessage({ ...direct, ts: '200.3', thread_ts: '200.1', text: 'Seen by the main app' })
+
+    const request = findRequestBySlackThread('D0TECHDM01', '200.1')
+    if (!request) throw new Error('expected the request')
+    expect(request.boardId).toBe('tech-private')
+    expect(posts.every((post) => post.channel === 'D0TECHDM01')).toBe(true)
+    const texts = listActivities(request.id)
+      .filter((activity) => activity.kind === 'message')
+      .map((activity) => activity.data.text)
+    expect(texts).toEqual(['With music'])
+    expect(readsRequest(request, 'slack:U0PERSON1')).toBe(true)
+    expect(readsRequest(request, 'slack:U0MEMBER1')).toBe(true)
+    expect(readsRequest(request, 'slack:U0PERSON2')).toBe(false)
+
+    await tech.onMessage({ ts: '100.1', channel: TECH_CHANNEL, user: 'U0PERSON1', text: 'Login fails' })
+    expect(findRequestBySlackThread(TECH_CHANNEL, '100.1')?.boardId).toBe('tech')
   })
 
   it('takes posts in its own channel and leaves the other boards to the main app', async () => {
