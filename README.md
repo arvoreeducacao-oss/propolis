@@ -19,11 +19,12 @@ With Node.js 22.13 or newer and pnpm 10:
 ```bash
 git clone https://github.com/arvoreeducacao-oss/propolis
 cd propolis && pnpm install && pnpm build
-export GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... GOOGLE_ALLOWED_DOMAINS=example.com
-BOOTSTRAP_FILE=examples/boards.json pnpm start
+pnpm demo
 ```
 
-Open http://localhost:3000. People sign in with Google or Slack, so the board needs a client of one of them; [the install guide](docs/install.md) shows how to get it, and how to connect Slack and an agent. Data lives in a SQLite file until you point it to PostgreSQL.
+Open http://localhost:3000. The demo is an invented company and needs no Google, Slack or agent: you are already in, the agent has ready-made answers, and everything starts over each time.
+
+To run it for your team, follow [the install guide](docs/install.md). People sign in with Google or Slack, and data lives in a SQLite file until you point it to PostgreSQL.
 
 More: [how it works](docs/concepts.md), [configuration](docs/configuration.md), [initiatives](docs/initiatives.md), [architecture](docs/architecture.md).
 

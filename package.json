@@ -12,13 +12,14 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
+    "demo": "tsx examples/demo/main.ts",
     "web:dev": "vite",
     "web:build": "vite build",
     "build": "vite build",
     "import": "tsx src/import/cli.ts",
     "import:initiatives": "tsx src/import/initiatives-cli.ts",
     "db:copy-to-postgres": "tsx src/db/copy-cli.ts",
-    "lint": "biome lint src web",
+    "lint": "biome lint src web examples",
     "test": "vitest run"
   },
   "dependencies": {

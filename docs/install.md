@@ -1,6 +1,15 @@
 # Install
 
-Propolis is one Node.js process and one database. The [README](../README.md#run-it) starts it on your machine; this page connects what it needs to work for a team. Every variable is in [Configuration](configuration.md).
+Propolis is one Node.js process and one database. The [README](../README.md#run-it) shows a demo on your machine; this page starts the real one and connects what it needs to work for a team. Every variable is in [Configuration](configuration.md).
+
+After `pnpm install && pnpm build`, with a Google client from the [next section](#sign-in):
+
+```bash
+export GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... GOOGLE_ALLOWED_DOMAINS=example.com
+BOOTSTRAP_FILE=examples/boards.json pnpm start
+```
+
+The demo is only for a look around. It lets anyone in without signing in, so it answers only on your machine, uses a temporary database of its own, and refuses to start with `NODE_ENV=production`, `DATABASE_URL` or `DATA_DIR`.
 
 ## Sign-in
 
