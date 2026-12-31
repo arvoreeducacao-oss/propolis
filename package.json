@@ -27,7 +27,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@slack/bolt": "^5.2.0",
     "aws-ssl-profiles": "^1.1.2",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "undici": "^8.14.1",
