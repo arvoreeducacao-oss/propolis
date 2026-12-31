@@ -1385,6 +1385,27 @@
 }
 
 @media (max-width: 860px) and (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  a,
+  button,
+  .avatar {
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  pre,
+  .md,
+  .menu-head,
+  .token-value {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   .search-list.few .search-list-input {
     display: none;
   }
