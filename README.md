@@ -4,6 +4,8 @@
 
 <p align="center"><b>A request board that teams and AI agents share, with Slack in both directions.</b></p>
 
+https://github.com/user-attachments/assets/6e2a088a-3eaa-40c2-ae6b-be88556d35ac
+
 - **Ask in Slack.** A message in a channel or a direct message becomes a request, and what the team writes on the board goes back to the thread under their own name.
 - **Bring your own agent.** Propolis tells it about every request, and it reads, answers and moves requests through MCP. Propolis runs no agent itself.
 - **Nothing goes quiet.** A morning nudge for stalled requests, a notice when the requester replies, and a close when they go quiet.
