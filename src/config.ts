@@ -1,5 +1,6 @@
 import { type AuthProvider, parseAuthProviders } from './auth/providers.js'
 import type { ReaderIssuer } from './auth/reader-token.js'
+import { parseServiceBoards, type ServiceIssuer } from './auth/service-token.js'
 
 export interface Config {
   port: number
@@ -20,6 +21,7 @@ export interface Config {
   bootstrapFile?: string
   phoneNotices?: { url: string; tokenFile: string }
   readers?: ReaderIssuer
+  services?: ServiceIssuer
 }
 
 function optional(name: string): string | undefined {
@@ -37,6 +39,13 @@ function readers(): Config['readers'] {
   const issuer = optional('READER_TOKEN_ISSUER')
   const keysUrl = optional('READER_TOKEN_KEYS_URL')
   return issuer && keysUrl ? { issuer, keysUrl } : undefined
+}
+
+function services(): Config['services'] {
+  const issuer = optional('SERVICE_TOKEN_ISSUER')
+  const keysUrl = optional('SERVICE_TOKEN_KEYS_URL')
+  const boards = parseServiceBoards(optional('SERVICE_TOKEN_BOARDS'))
+  return issuer && keysUrl && boards.size > 0 ? { issuer, keysUrl, boards } : undefined
 }
 
 export function loadConfig(): Config {
@@ -60,5 +69,6 @@ export function loadConfig(): Config {
     bootstrapFile: optional('BOOTSTRAP_FILE'),
     phoneNotices: phoneNotices(),
     readers: readers(),
+    services: services(),
   }
 }

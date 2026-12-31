@@ -5,10 +5,15 @@ export interface ApiToken {
   id: string
   name: string
   boardId?: string
+  boardIds?: string[]
   personId?: string
   readsOnly?: boolean
   createdAt: string
   revokedAt?: string
+}
+
+export function boardsOfToken(token: ApiToken): string[] | undefined {
+  return token.boardIds ?? (token.boardId ? [token.boardId] : undefined)
 }
 
 function hash(token: string): string {

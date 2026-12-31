@@ -1,7 +1,7 @@
 import { isPictureName } from '../agents/approval-pictures.js'
 import { replyRuleIssue } from '../agents/reply-rules.js'
-import { isRestricted, managesBoard, visibilityOf } from '../domain/access.js'
-import type { ApiToken } from '../domain/api-tokens.js'
+import { isRestricted, managesBoard } from '../domain/access.js'
+import { type ApiToken, boardsOfToken } from '../domain/api-tokens.js'
 import {
   type Approval,
   ApprovalError,
@@ -63,7 +63,8 @@ export function resolveBoard(token: ApiToken, reference: string): Board {
 }
 
 export function canAccessBoard(token: ApiToken, boardId: string): boolean {
-  if (token.boardId) return token.boardId === boardId
+  const boards = boardsOfToken(token)
+  if (boards) return boards.includes(boardId)
   const board = getBoard(boardId)
   return !board || managesBoard(board, token.personId)
 }
@@ -359,6 +360,12 @@ export function findRequestByThreadTool(
   )
 }
 
+function hiddenBoardIds(token: ApiToken): string[] {
+  return listBoards()
+    .map((board) => board.id)
+    .filter((boardId) => !canAccessBoard(token, boardId))
+}
+
 export function listRequestsTool(
   token: ApiToken,
   input: { board?: string; stage?: Stage; open?: boolean; query?: string; limit?: number },
@@ -372,7 +379,7 @@ export function listRequestsTool(
     boardId,
     stage: input.stage,
     open: input.open,
-    visibleTo: token.boardId ? undefined : { hiddenBoardIds: visibilityOf(token.personId).hiddenBoardIds },
+    visibleTo: token.boardId ? undefined : { hiddenBoardIds: hiddenBoardIds(token) },
     limit: words.length > 0 ? SEARCH_LIMIT : limit,
   })
   if (words.length === 0) return { count: found.length, requests: found.map(summarize) }

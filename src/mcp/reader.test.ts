@@ -1,6 +1,6 @@
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readerKeys } from '../auth/reader-token.js'
+import { publishedKeys } from '../auth/signed-token.js'
 import { openTestDatabase } from '../db/test-database.js'
 import { createBoard } from '../domain/boards.js'
 import { listPeople, upsertEmailPerson } from '../domain/people.js'
@@ -138,7 +138,7 @@ describe('the keys of the issuer', () => {
       return Response.json({ keys: kids.map((kid) => published(kid, known.publicKey)) })
     })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const find = readerKeys(keysUrl, request, () => clock)
+    const find = publishedKeys(keysUrl, request, () => clock)
     expect((await find('k1'))?.kid).toBe('k1')
     expect((await find('k1'))?.kid).toBe('k1')
     expect(await find('k2')).toBeUndefined()

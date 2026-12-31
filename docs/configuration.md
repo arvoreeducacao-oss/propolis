@@ -21,6 +21,7 @@ Própolis reads its configuration from environment variables.
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_TEAM_ID` | for Slack sign-in  | OAuth app for signing in with Slack.                                                             |
 | `MCP_SERVICE_TOKENS` | no | Comma list of shared tokens for `/mcp`. With one, the header `X-Propolis-Actor-Email` says which person acts. |
 | `READER_TOKEN_ISSUER`, `READER_TOKEN_KEYS_URL` | no | Issuer of short tokens that may read `/mcp` for a person, and the address of its public keys. See [Reading for a person](#reading-for-a-person). |
+| `SERVICE_TOKEN_ISSUER`, `SERVICE_TOKEN_KEYS_URL`, `SERVICE_TOKEN_BOARDS` | no | Issuer of the tokens your services already carry, the address of its public keys, and the boards each service works on. See [Services without a stored key](#services-without-a-stored-key). |
 | `COLMEIA_API_KEY` | no | Key for the read-only `/internal/colmeia` routes, sent in the `x-api-key` header. `users` lists the people who ever signed in, `work` lists what a person finished in a period, without restricted boards, and `requests` lists the open requests a person asked for on one board, with the name, the description and the form address of the board. Empty: the routes answer 401. |
 | `AGENT_SIGNATURE_HEADER_PREFIX`                           | no                 | Header prefix of the first webhook format, default `x-agent`. Standard Webhooks need no setting. |
 | `AGENT_ALLOWED_HOSTS`                                     | no                 | Comma list of the only hosts a board agent may call. See [Agent endpoint](#agent-endpoint).      |
@@ -73,7 +74,7 @@ Everyone who signs in reads and changes every board. A board that takes private 
 
 - **Members** see every request, and only they change the settings, the members and the tokens of the board. The people of the rotation, the owners of the types and the operators must be members, and only a member can own a request.
 - **Anyone else** can still open a request through the form, and then sees and answers only their own requests. They do not see internal notes, handoffs, the work of the agent, the members or the settings, and they cannot change the stage, the owner or the fields.
-- **MCP** opens the board to a token issued for that board and to a member who signed in. A token for every board and a service token stay out, even when the service token names a member in the actor header, because that header is not proof of who is asking.
+- **MCP** opens the board to a token issued for that board and to a member who signed in. A service named in `SERVICE_TOKEN_BOARDS` enters the boards of its line, restricted or not. A token for every board and a shared service token stay out, even when the service token names a member in the actor header, because that header is not proof of who is asking.
 - **Requesters** see the title, the text, the type, the priority, the fields and the stage of their request, also when a member changes them, so write team remarks in an internal note. They cannot look up the records of a record field.
 - **Intake** takes only the secret of the intake or a token issued for the board. A token for every board stays out.
 - **Reply notices** in Slack say who replied and link to the request, without its title or the text of the reply.
@@ -93,6 +94,24 @@ A person's MCP client signs in and gets a token of its own. A service that alrea
 - `exp` in the future.
 
 Such a token sees what the person sees, restricted boards included, and gets only the tools that read. Every other tool does not exist for it.
+
+## Services without a stored key
+
+A service that runs beside Própolis can call `/mcp` with the identity its platform already gives it, such as a Kubernetes service account token, so no API token has to be issued, stored and rotated. Set the issuer, the address of its public keys and the boards of each service:
+
+```sh
+SERVICE_TOKEN_ISSUER=https://oidc.example.com/id/cluster
+SERVICE_TOKEN_KEYS_URL=https://oidc.example.com/id/cluster/keys
+SERVICE_TOKEN_BOARDS=system:serviceaccount:tools:reports=support|support-private,system:serviceaccount:tools:billing=finance
+```
+
+`/mcp` then accepts a JWT signed with RS256 by a key of that address, with:
+
+- `iss` equal to `SERVICE_TOKEN_ISSUER`, and `aud` equal to `<BASE_URL>/mcp` or a list that has it.
+- `sub` equal to one of the services of `SERVICE_TOKEN_BOARDS`.
+- `exp` in the future.
+
+The service gets the same tools as an API token issued for a board, on the boards of its line and on no other. A restricted board opens to a service only when that line names it, so whoever runs the installation decides it, not the settings page. What the service does shows up under the last part of its `sub`, such as `reports`. A line that cannot be read stops the start, so a typing mistake never opens or closes a board in silence.
 
 ## Agent endpoint
 
