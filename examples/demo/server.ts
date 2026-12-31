@@ -57,18 +57,24 @@ export async function startDemo(env: NodeJS.ProcessEnv): Promise<Demo> {
   })
   demo.route('/', createApp(config))
 
-  const stopAnswers = onRequestEvent((event) => {
-    setTimeout(() => answerAsAgent(event), ANSWER_AFTER_MS).unref()
+  const answers = new Set<NodeJS.Timeout>()
+  const stopListening = onRequestEvent((event) => {
+    const answer = setTimeout(() => {
+      answers.delete(answer)
+      answerAsAgent(event)
+    }, ANSWER_AFTER_MS)
+    answers.add(answer)
   })
 
   let server: ReturnType<typeof serve> | undefined
   const stop = async () => {
-    stopAnswers()
+    stopListening()
     await new Promise<void>((resolve) => {
       if (!server?.listening) return resolve()
       server.close(() => resolve())
       if ('closeAllConnections' in server) server.closeAllConnections()
     })
+    for (const answer of answers) clearTimeout(answer)
     database.close()
     rmSync(folder, { recursive: true, force: true })
   }

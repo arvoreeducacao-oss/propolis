@@ -2,11 +2,15 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE } from '../../src/auth/session.js'
 import { loadConfig } from '../../src/config.js'
 import { openDatabase, setDatabase } from '../../src/db/database.js'
+import { addMessage, getRequestOrThrow } from '../../src/domain/requests.js'
+import type { RequestEvent } from '../../src/domain/types.js'
 import { createApp } from '../../src/server/app.js'
+import { answerAsAgent } from './agent.js'
+import { MENU_REQUEST } from './data.js'
 import { type Demo, startDemo } from './server.js'
 
 const page = { headers: { accept: 'text/html' }, redirect: 'manual' } as const
@@ -70,6 +74,36 @@ describe('the demo', () => {
     const boards = await fetch(`${url}/api/boards`, { headers: { cookie } })
     expect(boards.status).toBe(200)
     expect(JSON.stringify(await boards.json())).toContain('Repairs')
+  })
+})
+
+describe('the agent of the demo', () => {
+  it('resolves only the request that was waiting for the yes', async () => {
+    demo = await startDemo({ PORT: '0' })
+    const decided = (id: string) =>
+      answerAsAgent({
+        name: 'request.approval_decided',
+        request: getRequestOrThrow(id),
+        activity: { data: { decision: 'approved' } },
+      } as unknown as RequestEvent)
+
+    decided('REQ-145')
+    expect(getRequestOrThrow('REQ-145').stage).toBe('investigating')
+    decided(MENU_REQUEST)
+    expect(getRequestOrThrow(MENU_REQUEST).stage).toBe('done')
+  })
+
+  it('leaves no answer waiting after the demo stops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const running = await startDemo({ PORT: '0' })
+      addMessage({ requestId: 'REQ-145', text: 'Any news?', voice: 'requester', origin: 'slack' })
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+      await running.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
