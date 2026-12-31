@@ -94,7 +94,7 @@ export interface HandlerDeps {
   baseUrl: string
   botUserId?: string
   messages: Messages
-  board?: string
+  boards?: readonly string[]
   hostedBoards?: ReadonlySet<string>
   pending?: PendingWork
   cardImageWaits?: number[]
@@ -179,12 +179,12 @@ export function createHandlers(deps: HandlerDeps) {
   const personLookups = new Map<string, Promise<boolean>>()
 
   function serves(boardId: string): boolean {
-    return deps.board ? boardId === deps.board : !deps.hostedBoards?.has(boardId)
+    return deps.boards ? deps.boards.includes(boardId) : !deps.hostedBoards?.has(boardId)
   }
 
   function directMessageBoard(): Board | undefined {
     const boards = boardsWithDirectMessages()
-    if (deps.board) return boards.find((candidate) => candidate.id === deps.board)
+    if (deps.boards) return boards.find((candidate) => serves(candidate.id))
     return boards.find((candidate) => !candidate.settings.inputs.slackApp)
   }
 
@@ -597,7 +597,7 @@ export function createHandlers(deps: HandlerDeps) {
   async function handleDirect(event: SlackMessageEvent): Promise<void> {
     const board = directMessageBoard()
     if (!board) {
-      if (deps.board && !postsSlackNotices(deps.board)) return
+      if (deps.boards?.some((boardId) => !postsSlackNotices(boardId))) return
       await confirm(event.channel, event.ts, messages.directMessagesDisabled)
       return
     }

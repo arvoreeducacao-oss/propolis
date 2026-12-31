@@ -10,16 +10,24 @@ export function boardRelaySecret(boardId: string): string | undefined {
 }
 
 export interface HostedBoardApp {
-  boardId: string
+  boardIds: string[]
   botToken: string
   appToken: string
 }
 
 export function hostedBoardApps(): HostedBoardApp[] {
-  return listBoards().flatMap((board) => {
-    const slackApp = board.settings.inputs.slackApp
-    const botToken = readSecretEnv('slack', slackApp?.botTokenEnv)
-    const appToken = readSecretEnv('slack', slackApp?.appTokenEnv)
-    return botToken && appToken ? [{ boardId: board.id, botToken, appToken }] : []
-  })
+  const boards = listBoards().filter((board) => !board.settings.inputs.slackApp?.relaySecretEnv)
+  const hosted = new Map<string, HostedBoardApp>()
+  for (const board of boards) {
+    const botToken = boardBotToken(board.id)
+    const appToken = readSecretEnv('slack', board.settings.inputs.slackApp?.appTokenEnv)
+    if (botToken && appToken && !hosted.has(botToken)) {
+      hosted.set(botToken, { boardIds: [board.id], botToken, appToken })
+    }
+  }
+  for (const board of boards) {
+    const app = hosted.get(boardBotToken(board.id) ?? '')
+    if (app && !app.boardIds.includes(board.id)) app.boardIds.push(board.id)
+  }
+  return [...hosted.values()]
 }

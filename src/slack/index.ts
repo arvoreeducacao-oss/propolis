@@ -218,7 +218,7 @@ async function connectBoardApp(hosted: HostedBoardApp, shared: SharedContext): P
     botUserId: identity.user_id,
     messages: shared.messages,
     pending: shared.pending,
-    board: hosted.boardId,
+    boards: hosted.boardIds,
   })
   app.event('message', async ({ event }) => {
     await handlers.onMessage(event as unknown as SlackMessageEvent)
@@ -226,7 +226,7 @@ async function connectBoardApp(hosted: HostedBoardApp, shared: SharedContext): P
   registerRequestActions(app, { baseUrl: shared.baseUrl, messages: shared.messages })
   registerAgentStop(app, createBoltApi(app.client))
   await app.start()
-  console.log(`slack connected in socket mode for board ${hosted.boardId}`)
+  console.log(`slack connected in socket mode for board ${hosted.boardIds.join(', ')}`)
 }
 
 export async function startSlack(config: Config, createApp: SlackAppFactory = socketModeApp): Promise<void> {
@@ -330,9 +330,9 @@ export async function startSlack(config: Config, createApp: SlackAppFactory = so
   for (const hosted of hostedBoardApps()) {
     try {
       await connectBoardApp(hosted, shared)
-      hostedBoards.add(hosted.boardId)
+      for (const boardId of hosted.boardIds) hostedBoards.add(boardId)
     } catch (error) {
-      console.error(`slack app of board ${hosted.boardId} failed to connect`, errorText(error))
+      console.error(`slack app of board ${hosted.boardIds.join(', ')} failed to connect`, errorText(error))
     }
   }
   await app.start()
