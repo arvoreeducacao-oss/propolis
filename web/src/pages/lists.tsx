@@ -197,7 +197,7 @@ export function MinePage() {
     )
   return (
     <>
-      <Bar create="/new">
+      <Bar>
         <div className="crumb">
           <b>{t('nav.mine')}</b>
         </div>

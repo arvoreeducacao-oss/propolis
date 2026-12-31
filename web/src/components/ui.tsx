@@ -2,6 +2,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { PublicPerson } from '../api.js'
 import { initials, type StageName } from '../format.js'
 import { useI18n } from '../i18n.js'
+import { useCoverAppBar } from '../phone/app-bar.js'
+import { placeAt } from '../phone/places.js'
+import { useRouter } from '../router.js'
 import { Bar } from './bar.js'
 import { Icon, type IconName } from './icons.js'
 
@@ -109,6 +112,7 @@ export function Sheet({
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLElement>(null)
+  useCoverAppBar(true)
 
   useEffect(() => {
     ref.current?.focus()
@@ -140,10 +144,11 @@ export function Sheet({
 }
 
 export function Empty({ children }: { children: ReactNode }) {
+  const { path } = useRouter()
   return (
     <>
       <div className="phone-only">
-        <Bar>{null}</Bar>
+        <Bar back={placeAt(path) ? undefined : '/'}>{null}</Bar>
       </div>
       <p className="empty">{children}</p>
     </>

@@ -6,6 +6,7 @@ import './cera/cores.css'
 import './cera/tema.css'
 import './styles.css'
 import './phone.css'
+import './phone/glass-bar.css'
 
 const root = document.getElementById('root')
 if (root) createRoot(root).render(<App />)

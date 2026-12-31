@@ -9,11 +9,16 @@ import {
   useState,
 } from 'react'
 
+interface NavigateOptions {
+  replace?: boolean
+  returning?: boolean
+}
+
 interface RouterValue {
   path: string
   search: URLSearchParams
   returned: boolean
-  navigate: (to: string, options?: { replace?: boolean }) => void
+  navigate: (to: string, options?: NavigateOptions) => void
   goBack: (fallback: string) => void
 }
 
@@ -43,10 +48,10 @@ export function Router({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
+  const navigate = useCallback((to: string, options?: NavigateOptions) => {
     if (options?.replace) window.history.replaceState({ depth: depth() }, '', to)
     else window.history.pushState({ depth: depth() + 1 }, '', to)
-    setLocation({ ...here(), returned: false })
+    setLocation({ ...here(), returned: options?.returning ?? false })
     window.scrollTo(0, 0)
   }, [])
 

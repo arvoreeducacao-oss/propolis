@@ -1,9 +1,7 @@
-import { type ReactNode, useRef, useState } from 'react'
 import type { Initiative, InitiativeDetail, InitiativeTask, InitiativeWithCounts, Milestone } from '../api.js'
-import { Bar } from '../components/bar.js'
+import { Bar, BarMenu } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
 import { Pager } from '../components/pager.js'
-import { Popover } from '../components/popover.js'
 import { TypeDot } from '../components/property.js'
 import { MilestoneDot, TaskCard, type TaskView } from '../components/task-card.js'
 import { Avatar } from '../components/ui.js'
@@ -15,41 +13,6 @@ import type { TaskRow } from './initiatives.js'
 
 const keptOffsets = new Map<string, Map<string, number>>()
 
-function BarMenu({
-  label,
-  trigger,
-  className,
-  children,
-}: {
-  label: string
-  trigger: ReactNode
-  className: string
-  children: (close: () => void) => ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const anchor = useRef<HTMLButtonElement>(null)
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        className={className}
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {trigger}
-      </button>
-      {open ? (
-        <Popover anchor={anchor} label={label} className="menu" onClose={() => setOpen(false)}>
-          {children(() => setOpen(false))}
-        </Popover>
-      ) : null}
-    </>
-  )
-}
-
 export function InitiativeBar({
   initiative,
   initiatives,
@@ -57,7 +20,6 @@ export function InitiativeBar({
   onView,
   onAbout,
   onNewInitiative,
-  onNewTask,
 }: {
   initiative: Initiative
   initiatives: InitiativeWithCounts[]
@@ -65,7 +27,6 @@ export function InitiativeBar({
   onView: (view: TaskView) => void
   onAbout: () => void
   onNewInitiative: () => void
-  onNewTask: () => void
 }) {
   const { t } = useI18n()
   const { navigate } = useRouter()
@@ -97,7 +58,9 @@ export function InitiativeBar({
               >
                 <span className="option-name">{candidate.name}</span>
                 <span className="count">{candidate.openCount}</span>
-                {candidate.id === initiative.id ? <Icon name="check" size={16} /> : null}
+                <span className="option-check">
+                  {candidate.id === initiative.id ? <Icon name="check" size={16} /> : null}
+                </span>
               </button>
             ))}
             <button
@@ -159,9 +122,6 @@ export function InitiativeBar({
           </>
         )}
       </BarMenu>
-      <button type="button" className="bar-create" aria-label={t('init.newTask')} onClick={onNewTask}>
-        <Icon name="plus" size={18} />
-      </button>
     </Bar>
   )
 }

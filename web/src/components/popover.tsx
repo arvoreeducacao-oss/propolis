@@ -2,6 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom'
 import { useCompact } from '../compact.js'
 import { useI18n } from '../i18n.js'
+import { useCoverAppBar } from '../phone/app-bar.js'
 
 interface Position {
   top: number
@@ -48,6 +49,7 @@ export function Popover({
   const [position, setPosition] = useState<Position | undefined>(undefined)
   const close = useRef(onClose)
   close.current = onClose
+  useCoverAppBar(compact)
 
   useLayoutEffect(() => {
     const update = () => {

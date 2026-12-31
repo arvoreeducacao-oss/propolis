@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, type AppConfig, api, type Me } from './api.js'
 import { useCompact } from './compact.js'
-import { MenuContext } from './components/bar.js'
 import { Nav } from './components/nav.js'
 import { Empty, EmptyState } from './components/ui.js'
 import { AppDataProvider, useAppData } from './data.js'
@@ -14,6 +13,12 @@ import { NewRequestPage } from './pages/new-request.js'
 import { RequestPage } from './pages/request.js'
 import { SettingsPage } from './pages/settings.js'
 import { NEXT_PAGE_KEY, SignInPage } from './pages/signin.js'
+import { appDrawsBar } from './phone/app-bar.js'
+import { type Create, CreateContext } from './phone/create.js'
+import { lastBoard } from './phone/last-board.js'
+import { OpenFailed } from './phone/open-failed.js'
+import { boardToOpen, placeAt } from './phone/places.js'
+import { PhoneTabBar } from './phone/tab-bar.js'
 import { Router, useRouter } from './router.js'
 import { ThemeProvider } from './theme.js'
 
@@ -21,7 +26,7 @@ type Session =
   | { state: 'loading' }
   | { state: 'anonymous' }
   | { state: 'ready'; me: Me }
-  | { state: 'failed' }
+  | { state: 'failed'; trying: boolean }
 
 export function App() {
   const [config, setConfig] = useState<AppConfig | undefined>(undefined)
@@ -47,23 +52,30 @@ export function App() {
 function Gate({ config }: { config: AppConfig }) {
   const [session, setSession] = useState<Session>({ state: 'loading' })
   const { t } = useI18n()
+  const compact = useCompact()
 
   useEffect(() => {
     document.title = t('app.name')
   }, [t])
 
-  useEffect(() => {
+  const open = useCallback(() => {
+    setSession((current) => (current.state === 'failed' ? { ...current, trying: true } : current))
     api<Me>('/me')
       .then((me) => setSession({ state: 'ready', me }))
       .catch((error: unknown) =>
         setSession(
-          error instanceof ApiError && error.status === 401 ? { state: 'anonymous' } : { state: 'failed' },
+          error instanceof ApiError && error.status === 401
+            ? { state: 'anonymous' }
+            : { state: 'failed', trying: false },
         ),
       )
   }, [])
 
+  useEffect(open, [open])
+
   if (session.state === 'loading') return null
   if (session.state === 'anonymous') return <SignInPage />
+  if (session.state === 'failed' && compact) return <OpenFailed trying={session.trying} onRetry={open} />
   if (session.state === 'failed')
     return (
       <p className="empty" role="alert">
@@ -78,34 +90,9 @@ function Gate({ config }: { config: AppConfig }) {
 }
 
 function Shell() {
-  const { navigate, search } = useRouter()
-  const { t } = useI18n()
+  const { navigate, path } = useRouter()
   const compact = useCompact()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const wasOpen = useRef(false)
-  wasOpen.current = menuOpen
-  const drawerOpen = compact && menuOpen
-
-  const setOpen = useCallback((next: boolean) => {
-    setMenuOpen(next)
-    if (!next) requestAnimationFrame(() => menuButton.current?.focus({ preventScroll: true }))
-  }, [])
-  const menu = useMemo(() => ({ open: menuOpen, setOpen, button: menuButton }), [menuOpen, setOpen])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every navigation brings a new search object
-  useEffect(() => {
-    if (wasOpen.current) setOpen(false)
-  }, [search, setOpen])
-
-  useEffect(() => {
-    if (!drawerOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [drawerOpen, setOpen])
+  const [create, setCreate] = useState<Create>()
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -129,36 +116,33 @@ function Shell() {
   }, [navigate])
 
   return (
-    <MenuContext.Provider value={menu}>
-      <div className="shell">
-        <Nav hidden={compact && !menuOpen} open={drawerOpen} />
-        <button
-          type="button"
-          className={`phone-only nav-veil ${drawerOpen ? 'open' : ''}`}
-          aria-label={t('nav.close')}
-          tabIndex={-1}
-          inert={!drawerOpen}
-          onClick={() => setOpen(false)}
-        />
-        <main className="main" inert={drawerOpen}>
+    <CreateContext.Provider value={setCreate}>
+      <div className={`shell ${compact && placeAt(path) && !appDrawsBar() ? 'docked' : ''}`}>
+        {compact ? null : <Nav />}
+        <main className="main">
           <Routes />
         </main>
+        {compact ? <PhoneTabBar create={create} /> : null}
       </div>
-    </MenuContext.Provider>
+    </CreateContext.Provider>
   )
 }
 
 function Routes() {
-  const { path } = useRouter()
+  const { path, navigate } = useRouter()
   const { boards } = useAppData()
-  const { navigate } = useRouter()
   const { t } = useI18n()
+  const compact = useCompact()
   const segments = path.split('/').filter(Boolean).map(decodeURIComponent)
-  const home = boards?.boards.find((board) => board.canManage)?.id
+  const atStart = segments.length === 0
+  const atBoards = segments.length === 1 && segments[0] === 'boards'
+  const board = boardToOpen(boards?.boards ?? [], atBoards ? lastBoard() : undefined)?.id
+  const start = board && `/b/${encodeURIComponent(board)}`
+  const opening = atStart && compact ? '/mine' : atStart || atBoards ? start : undefined
 
   useEffect(() => {
-    if (segments.length === 0 && home) navigate(`/b/${encodeURIComponent(home)}`, { replace: true })
-  }, [segments.length, home, navigate])
+    if (opening) navigate(opening, { replace: true })
+  }, [opening, navigate])
 
   useEffect(() => {
     let next: string | null = null
@@ -184,8 +168,9 @@ function Routes() {
     return <InitiativePage key={second} initiativeId={second} />
   if (first === 'initiatives' && second && third === 't' && fourth)
     return <InitiativeTaskPage key={`${second}/${fourth}`} initiativeId={second} number={fourth} />
-  if (segments.length === 0) {
-    if (!boards || home) return <BoardSkeleton />
+  if (atStart && compact) return null
+  if (atStart || atBoards) {
+    if (!boards || board) return <BoardSkeleton />
     return (
       <div className="board-empty">
         <EmptyState icon="hexagon" title={t('home.emptyTitle')}>

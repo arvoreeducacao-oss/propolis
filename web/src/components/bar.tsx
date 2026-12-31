@@ -1,27 +1,14 @@
-import { createContext, type ReactNode, type RefObject, useContext, useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useI18n } from '../i18n.js'
-import { Link, useRouter } from '../router.js'
+import { useRouter } from '../router.js'
+import { AccountMenu } from './account.js'
 import { Icon } from './icons.js'
+import { Popover } from './popover.js'
 
-export const MENU_ID = 'main-menu'
-
-interface MenuValue {
-  open: boolean
-  setOpen: (next: boolean) => void
-  button: RefObject<HTMLButtonElement | null>
-}
-
-export const MenuContext = createContext<MenuValue>({
-  open: false,
-  setOpen: () => {},
-  button: { current: null },
-})
-
-export function Bar({ back, create, children }: { back?: string; create?: string; children: ReactNode }) {
+export function Bar({ back, children }: { back?: string; children: ReactNode }) {
   const { t } = useI18n()
   const { goBack } = useRouter()
-  const menu = useContext(MenuContext)
   return (
     <div className="bar">
       {back ? (
@@ -33,26 +20,45 @@ export function Bar({ back, create, children }: { back?: string; create?: string
         >
           <Icon name="caret-left" size={20} />
         </button>
-      ) : (
-        <button
-          ref={menu.button}
-          type="button"
-          className="icon-button phone-only bar-lead"
-          aria-label={t('nav.open')}
-          aria-expanded={menu.open}
-          aria-controls={MENU_ID}
-          onClick={() => menu.setOpen(true)}
-        >
-          <Icon name="list" size={20} />
-        </button>
-      )}
-      {children}
-      {create ? (
-        <Link to={create} className="phone-only bar-create" aria-label={t('nav.new')}>
-          <Icon name="plus" size={18} />
-        </Link>
       ) : null}
+      {children}
+      {back ? null : <AccountMenu place="bar" />}
     </div>
+  )
+}
+
+export function BarMenu({
+  label,
+  trigger,
+  className,
+  children,
+}: {
+  label: string
+  trigger: ReactNode
+  className: string
+  children: (close: () => void) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={className}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger}
+      </button>
+      {open ? (
+        <Popover anchor={anchor} label={label} className="menu" onClose={() => setOpen(false)}>
+          {children(() => setOpen(false))}
+        </Popover>
+      ) : null}
+    </>
   )
 }
 

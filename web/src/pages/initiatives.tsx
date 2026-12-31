@@ -21,6 +21,7 @@ import { useAppData } from '../data.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
 import { useKept } from '../kept.js'
+import { useCreate } from '../phone/create.js'
 import { Link, useRouter } from '../router.js'
 import { useSaves } from '../saves.js'
 import {
@@ -64,7 +65,7 @@ function InitiativesBar({ onNew }: { onNew: () => void }) {
         <b>{t('nav.initiatives')}</b>
       </div>
       <span className="spacer" />
-      <button type="button" className="button small primary" onClick={onNew}>
+      <button type="button" className="button small primary wide-only" onClick={onNew}>
         <Icon name="plus" size={15} />
         {t('init.new')}
       </button>
@@ -77,6 +78,7 @@ export function InitiativesIndex() {
   const { navigate } = useRouter()
   const list = useApi<InitiativeWithCounts[]>('/initiatives')
   const [creating, setCreating] = useState(false)
+  useCreate(list.error && !list.data ? undefined : t('init.new'), () => setCreating(true))
 
   useEffect(() => {
     const first = list.data?.find((initiative) => initiative.status === 'active') ?? list.data?.[0]
@@ -141,6 +143,8 @@ export function InitiativePage({ initiativeId }: { initiativeId: string }) {
 
   const data = detail.data
   const initiative = data?.initiative
+  useCreate(detail.error && !data ? undefined : t('init.newTask'), () => setSheet({ kind: 'task' }))
+
   const start = initiative
     ? (windowStart ?? defaultWindowStart(initiative.startsOn, initiative.endsOn, WINDOW))
     : undefined
@@ -225,7 +229,6 @@ export function InitiativePage({ initiativeId }: { initiativeId: string }) {
             onView={changeView}
             onAbout={() => setSheet({ kind: 'about' })}
             onNewInitiative={() => setSheet({ kind: 'new' })}
-            onNewTask={() => setSheet({ kind: 'task' })}
           />
           <WeekPager
             detail={data}

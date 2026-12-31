@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { agentPicture } from '../agent.js'
 import type { Board, Request } from '../api.js'
+import { useCompact } from '../compact.js'
 import { Bar, BarSearch } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
 import { RequestCard } from '../components/request-card.js'
@@ -16,14 +17,15 @@ import {
   Skeleton,
   StageGlyph,
 } from '../components/ui.js'
-import { useCompact } from '../compact.js'
 import { useAppData } from '../data.js'
 import { STAGES, type StageName, startOfDayDaysAgo } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
+import { useCreate } from '../phone/create.js'
+import { rememberBoard } from '../phone/last-board.js'
 import { Link, useRouter } from '../router.js'
 import { glyphStage, stagesOf, stageText } from '../stages.js'
-import { BoardOptions, StagePager, StagePagerSkeleton } from './board-phone.js'
+import { BoardOptions, BoardPicker, StagePager, StagePagerSkeleton } from './board-phone.js'
 
 const CELL_LIMIT = 4
 const NO_GROUPING = ''
@@ -50,7 +52,7 @@ const keptViews = new Map<string, KeptView>()
 export function BoardPage({ boardId }: { boardId: string }) {
   const { t, locale } = useI18n()
   const { boards, me, personById } = useAppData()
-  const { returned } = useRouter()
+  const { returned, navigate } = useRouter()
   const compact = useCompact()
   const [kept] = useState(() => (compact && returned ? keptViews.get(boardId) : undefined))
   const board = boards?.boards.find((candidate) => candidate.id === boardId)
@@ -73,6 +75,17 @@ export function BoardPage({ boardId }: { boardId: string }) {
   useEffect(() => {
     keptViews.set(boardId, { type: typeFilter, onlyMine, query, groupBy, collapsed, stage, offsets })
   }, [boardId, typeFilter, onlyMine, query, groupBy, collapsed, stage, offsets])
+
+  const canManage = board?.canManage
+  useEffect(() => {
+    if (canManage) rememberBoard(boardId)
+  }, [canManage, boardId])
+
+  useCreate(board ? t('nav.new') : undefined, () =>
+    navigate(
+      canManage ? `/new?board=${encodeURIComponent(boardId)}` : `/b/${encodeURIComponent(boardId)}/new`,
+    ),
+  )
 
   if (boards && !board) return <Empty>{t('board.notFound')}</Empty>
   if (!board) return <BoardSkeleton />
@@ -179,18 +192,16 @@ export function BoardPage({ boardId }: { boardId: string }) {
 
   return (
     <>
-      <Bar
-        create={
-          board.canManage
-            ? `/new?board=${encodeURIComponent(board.id)}`
-            : `/b/${encodeURIComponent(board.id)}/new`
-        }
-      >
-        <div className="crumb">
-          <span>{t('board.crumb')}</span>
-          <Icon name="caret-right" size={12} />
-          <b>{board.name}</b>
-        </div>
+      <Bar>
+        {compact ? (
+          <BoardPicker board={board} />
+        ) : (
+          <div className="crumb">
+            <span>{t('board.crumb')}</span>
+            <Icon name="caret-right" size={12} />
+            <b>{board.name}</b>
+          </div>
+        )}
         {board.restricted ? (
           <span className="tag">
             <Icon name="lock" size={12} />
