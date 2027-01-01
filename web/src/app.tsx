@@ -18,6 +18,7 @@ import { type Create, CreateContext } from './phone/create.js'
 import { lastBoard } from './phone/last-board.js'
 import { OpenFailed } from './phone/open-failed.js'
 import { boardToOpen, placeAt } from './phone/places.js'
+import { useRecentsForApp } from './phone/recents.js'
 import { PhoneTabBar } from './phone/tab-bar.js'
 import { Router, useRouter } from './router.js'
 import { ThemeProvider } from './theme.js'
@@ -90,6 +91,7 @@ function Gate({ config }: { config: AppConfig }) {
 }
 
 function Shell() {
+  useRecentsForApp()
   const { navigate, path } = useRouter()
   const compact = useCompact()
   const [create, setCreate] = useState<Create>()

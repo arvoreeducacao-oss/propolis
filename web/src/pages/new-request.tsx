@@ -1,9 +1,17 @@
-import { type ClipboardEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { type ClipboardEvent, type FormEvent, useEffect, useState } from 'react'
 import { fieldApplies, startingList } from '../../../src/domain/field-rules.js'
 import { ApiError, api, type Board, type Request } from '../api.js'
 import { useCompact } from '../compact.js'
 import { Bar } from '../components/bar.js'
 import { Icon } from '../components/icons.js'
+import {
+  IMAGE_TYPES,
+  ImagePicks,
+  MAX_IMAGES,
+  SHARE_LIMITS,
+  useImagePicks,
+  withImages,
+} from '../components/image-picks.js'
 import { Issues } from '../components/issues.js'
 import { FieldError, firstListProblem, ListEditor } from '../components/list-field.js'
 import { RecordInput } from '../components/record-picker.js'
@@ -16,19 +24,9 @@ import { feel } from '../phone/touch.js'
 import { useRouter } from '../router.js'
 
 const PRIORITIES = ['high', 'medium', 'low'] as const
-const MAX_IMAGES = 5
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
-
-const SHARE_LIMITS = { files: MAX_IMAGES, bytes: MAX_IMAGE_BYTES }
 const MAX_CHOICES = 5
 
 type Field = Board['settings']['fields'][number]
-
-interface PickedImage {
-  file: File
-  preview: string
-}
 
 export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {}) {
   const { t } = useI18n()
@@ -45,28 +43,8 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
   const [fields, setFields] = useState<Record<string, string>>({})
   const [issues, setIssues] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const [images, setImages] = useState<PickedImage[]>([])
-  const [rejected, setRejected] = useState(false)
+  const { images, rejected, add: addImages, remove: removeImage } = useImagePicks()
   const [attempts, setAttempts] = useState(0)
-
-  const previews = useRef<string[]>([])
-  previews.current = images.map((image) => image.preview)
-
-  useEffect(
-    () => () => {
-      for (const preview of previews.current) URL.revokeObjectURL(preview)
-    },
-    [],
-  )
-
-  const addImages = (files: File[]) => {
-    const accepted = files.filter((file) => IMAGE_TYPES.includes(file.type) && file.size <= MAX_IMAGE_BYTES)
-    const room = Math.max(0, MAX_IMAGES - images.length)
-    const kept = accepted.slice(0, room)
-    setRejected(kept.length < files.length)
-    if (kept.length === 0) return
-    setImages([...images, ...kept.map((file) => ({ file, preview: URL.createObjectURL(file) }))])
-  }
 
   useEffect(() => {
     if (fromApp) navigate('/new', { replace: true })
@@ -78,12 +56,6 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
     if (config.imageUploads) addImages(files)
     else setIssues([t('new.imagesUnavailable')])
   })
-
-  const removeImage = (preview: string) => {
-    URL.revokeObjectURL(preview)
-    setImages(images.filter((image) => image.preview !== preview))
-    setRejected(false)
-  }
 
   const pasteImages = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (!config.imageUploads) return
@@ -142,13 +114,7 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
           applied.map((field) => [field.key, currentValue(field)]).filter(([, value]) => value !== ''),
         ),
       }
-      let body: unknown = payload
-      if (asksDescription && images.length > 0) {
-        const form = new FormData()
-        form.set('request', JSON.stringify(payload))
-        for (const image of images) form.append('images', image.file, image.file.name)
-        body = form
-      }
+      const body = withImages('request', payload, asksDescription ? images : [])
       const created = await api<Request>('/requests', { method: 'POST', body })
       await reloadBoards()
       feel('done')
@@ -297,23 +263,7 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
           {asksDescription && config.imageUploads ? (
             <div className="field-group">
               <span className="label">{t('new.images')}</span>
-              {images.length > 0 ? (
-                <div className="image-picks">
-                  {images.map((image) => (
-                    <div className="image-pick" key={image.preview}>
-                      <img src={image.preview} alt={image.file.name} />
-                      <button
-                        type="button"
-                        className="button tiny"
-                        aria-label={t('new.removeImage', { name: image.file.name })}
-                        onClick={() => removeImage(image.preview)}
-                      >
-                        <Icon name="x" size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+              <ImagePicks images={images} onRemove={removeImage} />
               {images.length < MAX_IMAGES ? (
                 <label className="button small image-add">
                   <Icon name="image" size={14} />

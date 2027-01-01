@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { fieldApplies, readList } from '../../../src/domain/field-rules.js'
 import { isBotPerson } from '../agent.js'
 import { type Activity, api, type Request, type RequestDetail } from '../api.js'
@@ -8,6 +8,7 @@ import { Bar } from '../components/bar.js'
 import { Composer } from '../components/composer.js'
 import { FactRow, SideDetails } from '../components/details.js'
 import { Icon } from '../components/icons.js'
+import { ImagePicks, MAX_IMAGES, SHARE_LIMITS, useImagePicks, withImages } from '../components/image-picks.js'
 import { RequestList } from '../components/list-field.js'
 import { type MoreAction, MoreMenu } from '../components/more-menu.js'
 import { PriorityGlyph, PropertyRow, PropertySelect, PropertyText, TypeDot } from '../components/property.js'
@@ -19,8 +20,9 @@ import { useAppData } from '../data.js'
 import { ago, dateTime, slackLink } from '../format.js'
 import { useApi } from '../hooks.js'
 import { type MessageKey, useI18n } from '../i18n.js'
+import { useSharedContent } from '../phone/shared-content.js'
 import { copyText } from '../phone/touch.js'
-import { Link } from '../router.js'
+import { Link, useRouter } from '../router.js'
 import { useSaves } from '../saves.js'
 import { glyphStage, RESOLUTIONS, resolutionText, stagesOf, stageText } from '../stages.js'
 import { ApprovalPanel, pendingApprovalsOf } from './approval-panel.js'
@@ -116,7 +118,9 @@ function Handoff({
 export function RequestPage({ requestId }: { requestId: string }) {
   const { t, plural, locale } = useI18n()
   const compact = useCompact()
-  const { boards, me, people, personById, reloadBoards } = useAppData()
+  const { boards, config, me, people, personById, reloadBoards } = useAppData()
+  const { navigate, search } = useRouter()
+  const [fromApp] = useState(() => search.has('share'))
   const detail = useApi<RequestDetail>(`/requests/${encodeURIComponent(requestId)}`, 15000)
   const [moving, setMoving] = useState(false)
   const [target, setTarget] = useState<'slack' | 'internal'>('slack')
@@ -124,6 +128,19 @@ export function RequestPage({ requestId }: { requestId: string }) {
   const [sending, setSending] = useState(false)
   const [handoffChoice, setHandoffChoice] = useState<boolean | undefined>(undefined)
   const { save, failed } = useSaves()
+  const picks = useImagePicks()
+  const [imagesLeftOut, setImagesLeftOut] = useState(false)
+
+  useEffect(() => {
+    if (fromApp) navigate(`/r/${encodeURIComponent(requestId)}`, { replace: true })
+  }, [fromApp, navigate, requestId])
+
+  const arriving = useSharedContent(fromApp, SHARE_LIMITS, ({ text: words, files }) => {
+    if (words) setDraft((current) => [current, words].filter(Boolean).join('\n\n'))
+    if (files.length === 0) return
+    if (config.imageUploads) picks.add(files)
+    else setImagesLeftOut(true)
+  })
 
   const request = detail.data?.request
 
@@ -193,16 +210,19 @@ export function RequestPage({ requestId }: { requestId: string }) {
 
   const send = async () => {
     const value = draft.trim()
-    if (!value || sending) return
+    if ((!value && picks.images.length === 0) || sending) return
     setSending(true)
     const internal = target === 'internal'
     const sent = await save(
       'message',
       t(internal ? 'save.note' : 'save.reply'),
-      () => mutate('/messages', 'POST', { text: value, internal }),
+      () => mutate('/messages', 'POST', withImages('message', { text: value, internal }, picks.images)),
       { retry: false },
     )
-    if (sent) setDraft('')
+    if (sent) {
+      setDraft('')
+      picks.clear()
+    }
     setSending(false)
   }
 
@@ -221,6 +241,14 @@ export function RequestPage({ requestId }: { requestId: string }) {
           : { icon: 'x', text: t('req.discard'), onPick: discard },
       ]
     : []
+
+  const imagesNote = arriving
+    ? t('new.imagesArriving')
+    : picks.rejected
+      ? t('new.imagesRejected', { max: MAX_IMAGES })
+      : imagesLeftOut
+        ? t('new.imagesUnavailable')
+        : ''
 
   const trailSource: MessageKey = request.movedFrom
     ? 'trail.board'
@@ -619,6 +647,19 @@ export function RequestPage({ requestId }: { requestId: string }) {
             sending={sending}
             onChange={setDraft}
             onSend={send}
+            attached={picks.images.length > 0}
+            lead={
+              picks.images.length > 0 || imagesNote ? (
+                <>
+                  <ImagePicks images={picks.images} onRemove={picks.remove} />
+                  {imagesNote ? (
+                    <p className={arriving ? 'form-hint' : 'form-hint warn'} role="status">
+                      {imagesNote}
+                    </p>
+                  ) : null}
+                </>
+              ) : undefined
+            }
           >
             {canManage ? (
               <fieldset className="segmented" aria-label={t('composer.target')}>

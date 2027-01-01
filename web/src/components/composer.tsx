@@ -10,6 +10,8 @@ export function Composer({
   sending,
   onChange,
   onSend,
+  lead,
+  attached = false,
   children,
 }: {
   label: string
@@ -19,13 +21,15 @@ export function Composer({
   sending: boolean
   onChange: (next: string) => void
   onSend: () => Promise<void>
+  lead?: ReactNode
+  attached?: boolean
   children?: ReactNode
 }) {
   const compact = useCompact()
   const box = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const [writing, setWriting] = useState(false)
-  const open = !compact || writing || value.trim() !== ''
+  const open = !compact || writing || value.trim() !== '' || attached
   useGrow(field, value, compact)
 
   useEffect(() => {
@@ -50,6 +54,7 @@ export function Composer({
 
   return (
     <div className="composer" ref={box}>
+      {lead ? <div className="composer-lead">{lead}</div> : null}
       <textarea
         ref={field}
         aria-label={label}
@@ -73,7 +78,7 @@ export function Composer({
             type="button"
             className="button small primary"
             data-touch="tap"
-            disabled={!value.trim() || sending}
+            disabled={!(value.trim() || attached) || sending}
             onClick={send}
           >
             {sendText}

@@ -684,6 +684,21 @@
     outline-offset: -1px;
   }
 
+  .composer-lead {
+    padding: 0 0 8px;
+    overflow-x: auto;
+  }
+
+  .composer-lead .image-picks {
+    flex-wrap: nowrap;
+  }
+
+  .composer-lead .image-pick {
+    flex: none;
+    width: 72px;
+    height: 72px;
+  }
+
   .composer-foot {
     padding: 8px 0 0;
     border: 0;

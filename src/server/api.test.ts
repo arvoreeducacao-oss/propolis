@@ -7,9 +7,9 @@ import { clearRequestEventListeners } from '../domain/events.js'
 import { createSession, upsertSlackPerson } from '../domain/people.js'
 import { assignOwner, createRequest, getRequest, listActivities } from '../domain/requests.js'
 import type { BoardSettings } from '../domain/types.js'
+import type { SlackApi } from '../slack/api.js'
 import { createDirectory, setSlackDirectory } from '../slack/directory.js'
 import { type SlackFileStore, setSlackFileStore } from '../slack/files.js'
-import type { SlackApi } from '../slack/api.js'
 import { apiRoutes } from './api.js'
 
 const settings: BoardSettings = {
@@ -379,6 +379,40 @@ describe('api', () => {
     expect((await call('/requests/REQ-1/messages', { method: 'POST', body: { text: '  ' } })).status).toBe(
       400,
     )
+  })
+
+  it('takes images in a reply and in a note, and shows the ones of a note only to who manages', async () => {
+    const png = new Uint8Array([137, 80, 78, 71])
+    setSlackFileStore({
+      async upload(_boardId, files) {
+        return files.map((file) => ({
+          name: file.name,
+          url: `https://files.slack.com/files-pri/T1-F1/${file.name}`,
+          mimetype: 'image/png',
+        }))
+      },
+      async download() {
+        return png
+      },
+    })
+    updateBoard('tech', { settings: { ...settings, access: { members: [me.id] } } })
+    createRequest({ boardId: 'tech', title: 'Blank page', requesterId: other.id })
+    const send = (message: unknown, as = cookie, images = 1) => {
+      const body = new FormData()
+      body.set('message', JSON.stringify(message))
+      for (let index = 0; index < images; index++)
+        body.append('images', new File([png], `p${index}.png`, { type: 'image/png' }))
+      const headers = { cookie: `propolis_session=${as}` }
+      return api().request('/requests/REQ-1/messages', { method: 'POST', headers, body })
+    }
+    const reply = (await (await send({ text: '' }, otherCookie)).json()) as { id: number }
+    const note = (await (await send({ text: 'Mine', internal: true })).json()) as { id: number }
+    const seen = async (id: number, as: string) =>
+      (await call(`/requests/REQ-1/messages/${id}/attachments/0`, { as })).status
+    expect([await seen(reply.id, cookie), await seen(reply.id, otherCookie)]).toEqual([200, 200])
+    expect([await seen(note.id, cookie), await seen(note.id, otherCookie)]).toEqual([200, 404])
+    expect((await send({ text: '' }, cookie, 0)).status).toBe(400)
+    expect((await send({ text: '' }, cookie, 6)).status).toBe(400)
   })
 
   it('changes stage, owner and details', async () => {

@@ -333,14 +333,19 @@ export function addMessage(input: {
   return activity
 }
 
-export function addInternalNote(requestId: string, text: string, actorId?: string): Activity | undefined {
+export function addInternalNote(
+  requestId: string,
+  text: string,
+  actorId?: string,
+  attachments: Attachment[] = [],
+): Activity | undefined {
   return insertActivity({
     requestId,
     kind: 'internal_note',
     at: nowIso(),
     actorId,
     origin: 'board',
-    data: { text },
+    data: { text, ...(attachments.length > 0 ? { attachments } : {}) },
   })
 }
 

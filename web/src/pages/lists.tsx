@@ -49,7 +49,7 @@ interface TurnItem {
   agentSince?: string
 }
 
-type MineTurns = Record<TurnGroup, TurnItem[]>
+export type MineTurns = Record<TurnGroup, TurnItem[]>
 
 const QUIET_GROUPS: { key: Exclude<TurnGroup, 'yours'>; title: MessageKey }[] = [
   { key: 'waiting', title: 'mine.waiting' },

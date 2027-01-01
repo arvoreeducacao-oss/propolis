@@ -241,6 +241,10 @@ export function RequestFeed({
             />
           </Clamp>
         </div>
+        <Attachments
+          files={Array.isArray(activity.data.attachments) ? (activity.data.attachments as Attachment[]) : []}
+          base={`${base}/messages/${activity.id}/attachments`}
+        />
       </div>
     </article>
   )
