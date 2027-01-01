@@ -1084,6 +1084,11 @@
     background: var(--sheet);
   }
 
+  .image-pick {
+    width: 120px;
+    height: 160px;
+  }
+
   .image-add {
     align-self: flex-start;
     height: 44px;

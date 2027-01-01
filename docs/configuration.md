@@ -338,6 +338,14 @@ With `PHONE_NOTICES_URL` and `PHONE_NOTICES_TOKEN_FILE`, Própolis also tells a 
 - **Board settings:** `rules.notifyOwnerOnAssign: false` silences the notice about a new owner here too. `rules.notifyRequester` only controls the direct message: each person chooses whether to hear on the phone in the service that takes the notices.
 - **Failures:** Própolis never waits for the service. It tries again twice when the service is out, with the same `id`, and then only writes a line in the log.
 
+## Sharing from a phone app
+
+A phone app that holds the board in a page can hand over what the person shared from another app, such as a screenshot. Nothing has to be turned on here, except the images, which need the Slack app as always. In an ordinary browser none of this exists.
+
+- The app opens `/new?share=1`. The page shows the form of a new request, on the last board the person opened.
+- The page posts `{"type":"tools-app-share-ready"}` to `window.ReactNativeWebView`, and the app answers with the event `toolsappshared`, one part at a time in `detail`: `{kind:"text",text}`, `{kind:"file",name,mime}`, `{kind:"chunk",base64}` for the file before it, and `{kind:"end"}`.
+- The text goes into the description, and the files into the images, with the same limits as an image the person adds. The person writes the title and creates the request.
+
 ## Work hours, nudge buttons and operators
 
 - `rules.workHours` (`{ "start": 8, "end": 19 }`) is when the board writes to people: nudges, auto-close notices and "still needed?". Without it the window is four hours from `nudgeAtHour`.

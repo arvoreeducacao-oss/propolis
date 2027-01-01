@@ -508,6 +508,8 @@ const en = {
   'new.images': 'Images',
   'new.imagesHint':
     'Up to {max} PNG, JPEG, GIF or WebP images, 10 MB each. You can also paste a screenshot in the description.',
+  'new.imagesArriving': 'Receiving the image…',
+  'new.imagesUnavailable': 'The images were left out. Images cannot be attached here.',
   'new.addImages': 'Add images',
   'new.removeImage': 'Remove {name}',
   'new.imagesRejected':
@@ -1174,6 +1176,8 @@ const pt: Record<MessageKey, string> = {
   'new.images': 'Imagens',
   'new.imagesHint':
     'Até {max} imagens PNG, JPEG, GIF ou WebP, de até 10 MB cada. Você também pode colar um print na descrição.',
+  'new.imagesArriving': 'Recebendo a imagem…',
+  'new.imagesUnavailable': 'As imagens ficaram de fora. Aqui não dá para anexar imagens.',
   'new.addImages': 'Adicionar imagens',
   'new.removeImage': 'Remover {name}',
   'new.imagesRejected':

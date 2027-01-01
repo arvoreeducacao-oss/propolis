@@ -10,6 +10,8 @@ import { RecordInput } from '../components/record-picker.js'
 import { FormSkeleton } from '../components/ui.js'
 import { useAppData } from '../data.js'
 import { useI18n } from '../i18n.js'
+import { lastBoard } from '../phone/last-board.js'
+import { useSharedContent } from '../phone/shared-content.js'
 import { feel } from '../phone/touch.js'
 import { useRouter } from '../router.js'
 
@@ -18,6 +20,7 @@ const MAX_IMAGES = 5
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
+const SHARE_LIMITS = { files: MAX_IMAGES, bytes: MAX_IMAGE_BYTES }
 const MAX_CHOICES = 5
 
 type Field = Board['settings']['fields'][number]
@@ -32,7 +35,8 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
   const compact = useCompact()
   const { boards, reloadBoards, config } = useAppData()
   const { navigate, search } = useRouter()
-  const requested = fixedBoard ?? search.get('board')
+  const [fromApp] = useState(() => search.has('share'))
+  const requested = fixedBoard ?? search.get('board') ?? (fromApp ? lastBoard() : undefined)
   const [boardId, setBoardId] = useState(requested ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -63,6 +67,17 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
     if (kept.length === 0) return
     setImages([...images, ...kept.map((file) => ({ file, preview: URL.createObjectURL(file) }))])
   }
+
+  useEffect(() => {
+    if (fromApp) navigate('/new', { replace: true })
+  }, [fromApp, navigate])
+
+  const arriving = useSharedContent(fromApp, SHARE_LIMITS, ({ text, files }) => {
+    if (text) setDescription((current) => [current, text].filter(Boolean).join('\n\n'))
+    if (files.length === 0) return
+    if (config.imageUploads) addImages(files)
+    else setIssues([t('new.imagesUnavailable')])
+  })
 
   const removeImage = (preview: string) => {
     URL.revokeObjectURL(preview)
@@ -314,10 +329,12 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
                   />
                 </label>
               ) : null}
-              <p className={rejected ? 'form-hint warn' : 'form-hint'}>
-                {rejected
-                  ? t('new.imagesRejected', { max: MAX_IMAGES })
-                  : t('new.imagesHint', { max: MAX_IMAGES })}
+              <p className={rejected ? 'form-hint warn' : 'form-hint'} role="status">
+                {arriving
+                  ? t('new.imagesArriving')
+                  : rejected
+                    ? t('new.imagesRejected', { max: MAX_IMAGES })
+                    : t('new.imagesHint', { max: MAX_IMAGES })}
               </p>
             </div>
           ) : null}
@@ -330,7 +347,11 @@ export function NewRequestPage({ boardId: fixedBoard }: { boardId?: string } = {
           {chosenType?.note ? <p className="form-note">{chosenType.note}</p> : null}
           <Issues issues={issues} />
           <div className="form-submit">
-            <button type="submit" className="button primary" disabled={busy || (asksTitle && !title.trim())}>
+            <button
+              type="submit"
+              className="button primary"
+              disabled={busy || arriving || (asksTitle && !title.trim())}
+            >
               <Icon name="plus" size={15} />
               {t('new.create')}
             </button>
