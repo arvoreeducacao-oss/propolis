@@ -193,7 +193,7 @@ const MAX_UPLOAD_BODY_BYTES = MAX_CARD_IMAGES * MAX_IMAGE_BYTES + 1024 * 1024
 const MAX_SERVED_IMAGE_BYTES = 25 * 1024 * 1024
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
-interface CreateBody {
+interface ImagesBody {
   body: unknown
   images: File[]
   issues: string[]
@@ -206,13 +206,16 @@ function imageName(file: File, index: number): string {
     .join('')
 }
 
-async function readCreateBody(c: {
-  req: {
-    header(name: string): string | undefined
-    json(): Promise<unknown>
-    parseBody(options: { all: true }): Promise<Record<string, unknown>>
-  }
-}): Promise<CreateBody> {
+async function readBodyWithImages(
+  c: {
+    req: {
+      header(name: string): string | undefined
+      json(): Promise<unknown>
+      parseBody(options: { all: true }): Promise<Record<string, unknown>>
+    }
+  },
+  part: 'request' | 'message',
+): Promise<ImagesBody> {
   const contentType = c.req.header('content-type') ?? ''
   if (!contentType.startsWith('multipart/form-data'))
     return { body: await readJson(c), images: [], issues: [] }
@@ -223,7 +226,8 @@ async function readCreateBody(c: {
   if (!form) return { body: undefined, images: [], issues: ['body: invalid form'] }
   let body: unknown
   try {
-    body = typeof form.request === 'string' ? JSON.parse(form.request) : undefined
+    const written = form[part]
+    body = typeof written === 'string' ? JSON.parse(written) : undefined
   } catch {
     body = undefined
   }
@@ -239,6 +243,28 @@ async function readCreateBody(c: {
     else if (image.size > MAX_IMAGE_BYTES) issues.push(`images: ${imageName(image, 0)} is larger than 10 MB`)
   }
   return { body, images, issues }
+}
+
+type StoredImages =
+  | { ok: true; attachments: Attachment[] | undefined }
+  | { ok: false; error: string; status: 400 | 502 }
+
+async function storeImages(boardId: string, images: File[]): Promise<StoredImages> {
+  if (images.length === 0) return { ok: true, attachments: undefined }
+  const store = slackFileStore()
+  if (!store) return { ok: false, error: 'image_uploads_unavailable', status: 400 }
+  const files: UploadedImage[] = await Promise.all(
+    images.map(async (image, index) => ({
+      name: imageName(image, index),
+      data: new Uint8Array(await image.arrayBuffer()),
+    })),
+  )
+  try {
+    return { ok: true, attachments: await store.upload(boardId, files) }
+  } catch (error) {
+    console.error('could not store the images', error instanceof Error ? error.message : error)
+    return { ok: false, error: 'image_upload_failed', status: 502 }
+  }
 }
 
 export function apiRoutes(config: Config): Hono<AuthEnv> {
@@ -398,7 +424,7 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
 
   api.post('/requests', async (c) => {
     const person = c.get('person')
-    const input = await readCreateBody(c)
+    const input = await readBodyWithImages(c, 'request')
     if (input.issues.length) return c.json({ error: 'invalid_request', issues: input.issues }, 400)
     const parsed = parse(createRequestSchema, input.body)
     if (!parsed.ok) return c.json({ error: 'invalid_request', issues: parsed.issues }, 400)
@@ -408,27 +434,12 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
     const title = fixedTitleOf(board, type) ?? parsed.data.title
     const issues = [...(title ? [] : ['title: required']), ...validateFields(board, type, fields, true)]
     if (!title || issues.length) return c.json({ error: 'invalid_request', issues }, 400)
-    const store = slackFileStore()
-    if (input.images.length > 0 && !store) return c.json({ error: 'image_uploads_unavailable' }, 400)
-    let attachments: Request['attachments']
-    if (store && input.images.length > 0) {
-      const files: UploadedImage[] = await Promise.all(
-        input.images.map(async (image, index) => ({
-          name: imageName(image, index),
-          data: new Uint8Array(await image.arrayBuffer()),
-        })),
-      )
-      try {
-        attachments = await store.upload(board.id, files)
-      } catch (error) {
-        console.error('could not store the request images', error instanceof Error ? error.message : error)
-        return c.json({ error: 'image_upload_failed' }, 502)
-      }
-    }
+    const stored = await storeImages(board.id, input.images)
+    if (!stored.ok) return c.json({ error: stored.error }, stored.status)
     const request = createRequest({
       ...parsed.data,
       title,
-      attachments,
+      attachments: stored.attachments,
       requesterId: person.id,
       origin: 'board',
     })
@@ -456,13 +467,15 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
   })
 
   api.get('/requests/:id/messages/:activityId/attachments/:index', async (c) => {
-    const request = readableRequest(c.req.param('id'), c.get('person'))
+    const person = c.get('person')
+    const request = readableRequest(c.req.param('id'), person)
     const activity = request && getActivity(request.id, Number(c.req.param('activityId')))
-    const attachments =
-      (activity?.kind === 'message' || activity?.kind === 'approval_requested') &&
-      Array.isArray(activity.data.attachments)
-        ? (activity.data.attachments as Attachment[])
-        : []
+    const shown =
+      activity?.kind === 'message' ||
+      activity?.kind === 'approval_requested' ||
+      (activity?.kind === 'internal_note' && managesRequest(request as Request, person.id))
+    const listed = shown ? activity?.data.attachments : undefined
+    const attachments = Array.isArray(listed) ? (listed as Attachment[]) : []
     return serveImage(c, request, attachments[Number(c.req.param('index'))])
   })
 
@@ -488,14 +501,21 @@ export function apiRoutes(config: Config): Hono<AuthEnv> {
     const person = c.get('person')
     const request = readableRequest(c.req.param('id'), person)
     if (!request) return c.json({ error: 'request_not_found' }, 404)
-    const parsed = parse(messageSchema, await readJson(c))
+    const input = await readBodyWithImages(c, 'message')
+    if (input.issues.length) return c.json({ error: 'invalid_message', issues: input.issues }, 400)
+    const parsed = parse(messageSchema, input.body)
     if (!parsed.ok) return c.json({ error: 'invalid_message', issues: parsed.issues }, 400)
+    if (!parsed.data.text && input.images.length === 0)
+      return c.json({ error: 'invalid_message', issues: ['text: required'] }, 400)
     if (parsed.data.internal && !managesRequest(request, person.id)) return c.json(RESTRICTED_BOARD, 403)
+    const stored = await storeImages(request.boardId, input.images)
+    if (!stored.ok) return c.json({ error: stored.error }, stored.status)
     const activity = parsed.data.internal
-      ? addInternalNote(request.id, parsed.data.text, person.id)
+      ? addInternalNote(request.id, parsed.data.text, person.id, stored.attachments)
       : addMessage({
           requestId: request.id,
           text: parsed.data.text,
+          attachments: stored.attachments,
           voice: request.requesterId === person.id ? 'requester' : 'team',
           actorId: person.id,
           origin: 'board',

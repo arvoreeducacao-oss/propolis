@@ -703,7 +703,8 @@ export function createHandlers(deps: HandlerDeps) {
       forced?.withAttachments !== false && Array.isArray(activity.data.attachments)
         ? (activity.data.attachments as { name?: string; url?: string }[])
         : []
-    const links = attachments
+    const pictures = activity.origin === 'board' ? (attachments as Attachment[]) : []
+    const links = (pictures.length > 0 ? [] : attachments)
       .filter((item) => item.url)
       .map((item) => messages.attachmentLine(item.name ?? 'file', item.url as string))
     const candidates = mentionCandidates()
@@ -711,7 +712,7 @@ export function createHandlers(deps: HandlerDeps) {
     const text = [mention(escapeSlackText(rawText)), ...links]
       .filter((part) => part.trim().length > 0)
       .join('\n')
-    if (text.length === 0) return
+    if (text.length === 0 && pictures.length === 0) return
     const markdown =
       activity.voice === 'agent'
         ? [
@@ -730,7 +731,7 @@ export function createHandlers(deps: HandlerDeps) {
 
     const work = (async () => {
       let ts: string | undefined
-      if (!asBot && actor?.slackUserToken) {
+      if (text && !asBot && actor?.slackUserToken) {
         try {
           ts = await api.postMessage({
             channel: slack.channel,
@@ -742,7 +743,7 @@ export function createHandlers(deps: HandlerDeps) {
           console.error('could not post as the person, falling back to the bot', errorText(error))
         }
       }
-      if (!ts) {
+      if (text && !ts) {
         ts = await api.postMessage({
           channel: slack.channel,
           threadTs: slack.threadTs,
@@ -754,6 +755,14 @@ export function createHandlers(deps: HandlerDeps) {
         })
       }
       if (ts) setActivitySlackTs(activity.id, ts)
+      if (pictures.length > 0)
+        await copyImagesToThread(
+          request,
+          pictures,
+          slack.channel,
+          slack.threadTs,
+          messages.imagesFrom(actor?.name),
+        )
     })()
     pending.track(request.id, work)
     await work
@@ -778,6 +787,7 @@ export function createHandlers(deps: HandlerDeps) {
     images: Attachment[],
     channel: string,
     threadTs: string,
+    comment = messages.card.imagesInThread,
   ): Promise<Attachment[]> {
     const token = boardBotToken(request.boardId)
     const files: { name: string; data: Uint8Array }[] = []
@@ -792,7 +802,7 @@ export function createHandlers(deps: HandlerDeps) {
       .uploadFiles({
         channel,
         threadTs,
-        comment: messages.card.imagesInThread,
+        comment,
         files,
         ...(token ? { token } : {}),
       })

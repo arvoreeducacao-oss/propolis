@@ -985,6 +985,25 @@ describe('slack handlers', () => {
     expect(getRequest('REQ-1')?.slack?.threadTs).toBe('9000.1')
   })
 
+  it('takes the images of a board reply to the thread, with or without words', async () => {
+    const { posts, uploads } = setup()
+    createRequest({ boardId: 'tech', title: 'Blank page', requesterId: 'slack:U1' })
+    await flush()
+    const image = { name: 'blank.png', url: 'https://files.slack.com/files-pri/T1-F1/blank.png' }
+    const reply = { requestId: 'REQ-1', voice: 'requester', actorId: 'slack:U1', origin: 'board' } as const
+    addMessage({ ...reply, text: 'Look at this', attachments: [image] })
+    await flush()
+    expect(posts).toHaveLength(2)
+    expect(posts[1]?.text).toBe('Look at this')
+    expect(uploads[0]).toMatchObject({ channel: 'C0000000001', threadTs: '9000.1' })
+    expect(uploads[0]?.files.map((file) => file.name)).toEqual(['blank.png'])
+    addMessage({ ...reply, text: '', attachments: [image] })
+    await flush()
+    expect(posts).toHaveLength(2)
+    expect(uploads).toHaveLength(2)
+    expect(uploads[1]?.comment).toMatch(/^Images/)
+  })
+
   describe('replies that carry only a file', () => {
     const FILE_URL = 'https://files.slack.com/files-pri/T1-F9/screen.mp4'
     const partial = {

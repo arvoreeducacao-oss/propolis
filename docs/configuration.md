@@ -343,8 +343,10 @@ With `PHONE_NOTICES_URL` and `PHONE_NOTICES_TOKEN_FILE`, Própolis also tells a 
 A phone app that holds the board in a page can hand over what the person shared from another app, such as a screenshot. Nothing has to be turned on here, except the images, which need the Slack app as always. In an ordinary browser none of this exists.
 
 - The app opens `/new?share=1`. The page shows the form of a new request, on the last board the person opened.
+- Or it opens `/r/<id>?share=1`, to add to a request that is already open. The text goes into the reply and the images above it, and the person sends it.
 - The page posts `{"type":"tools-app-share-ready"}` to `window.ReactNativeWebView`, and the app answers with the event `toolsappshared`, one part at a time in `detail`: `{kind:"text",text}`, `{kind:"file",name,mime}`, `{kind:"chunk",base64}` for the file before it, and `{kind:"end"}`.
 - The text goes into the description, and the files into the images, with the same limits as an image the person adds. The person writes the title and creates the request.
+- So the app can offer the open requests, the page posts `{"type":"tools-app-recents","items":[{"id","title","note","at","state"}]}` with the ones the person asked for or owns, at most 30. `at` is the last change in milliseconds. `state` is `waits` when it waits for the person and `works` when an agent works on it.
 
 ## Work hours, nudge buttons and operators
 

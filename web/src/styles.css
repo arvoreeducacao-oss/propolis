@@ -2034,6 +2034,14 @@ textarea.title-input {
   color: var(--ink3);
 }
 
+.composer-lead {
+  padding: 12px 14px 0;
+}
+
+.composer-lead .image-picks {
+  margin: 0;
+}
+
 .composer-foot {
   display: flex;
   align-items: center;

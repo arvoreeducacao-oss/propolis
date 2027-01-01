@@ -457,7 +457,7 @@ export const reactionSchema = z.object({
 })
 
 export const messageSchema = z.object({
-  text: z.string().trim().min(1).max(10000),
+  text: z.string().trim().max(10000),
   internal: z.boolean().optional(),
 })
 
