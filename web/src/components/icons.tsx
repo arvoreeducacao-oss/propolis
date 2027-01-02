@@ -1,131 +1,46 @@
 import {
-  AlarmIcon,
   ArrowBendDownRightIcon,
   ArrowBendUpRightIcon,
-  ArrowCounterClockwiseIcon,
   ArrowRightIcon,
-  AtIcon,
-  BellIcon,
-  BuildingsIcon,
-  CalendarIcon,
   CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,
   CaretUpIcon,
-  ChatCircleIcon,
-  CheckCircleIcon,
   CheckIcon,
-  ClipboardIcon,
-  ClockIcon,
-  CopyIcon,
-  DotsSixVerticalIcon,
   DotsThreeIcon,
-  FileTextIcon,
-  FlagIcon,
-  GearIcon,
-  GitPullRequestIcon,
-  GlobeIcon,
   HashIcon,
-  HexagonIcon,
-  HourglassIcon,
-  ImageIcon,
-  LinkIcon,
-  ListIcon,
-  LockIcon,
-  MonitorIcon,
-  MoonIcon,
-  PaperclipIcon,
-  PaperPlaneRightIcon,
   type Icon as PhosphorIcon,
-  PlugIcon,
   PlusIcon,
-  QuestionIcon,
-  RobotIcon,
-  RowsIcon,
-  SignOutIcon,
-  SlidersHorizontalIcon,
-  SmileyIcon,
-  SparkleIcon,
-  SquaresFourIcon,
-  SunIcon,
-  TagIcon,
-  TerminalIcon,
-  TextTIcon,
-  TrashIcon,
-  UserCircleIcon,
-  UserIcon,
-  WarningIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { BarIcon } from './bar-icons.js'
+import { BarIcon, beside, Drawing } from './bar-icons.js'
+import { drawings } from './icon-drawings.js'
 
 const icons = {
   plus: PlusIcon,
-  user: UserIcon,
-  calendar: CalendarIcon,
   hash: HashIcon,
   slack: HashIcon,
   'caret-right': CaretRightIcon,
   'caret-left': CaretLeftIcon,
   'caret-down': CaretDownIcon,
   'caret-up': CaretUpIcon,
-  gear: GearIcon,
-  rows: RowsIcon,
-  robot: RobotIcon,
-  chat: ChatCircleIcon,
   check: CheckIcon,
-  'check-circle': CheckCircleIcon,
   x: XIcon,
-  copy: CopyIcon,
   'arrow-right': ArrowRightIcon,
   'bend-up-right': ArrowBendUpRightIcon,
   'bend-down-right': ArrowBendDownRightIcon,
-  file: FileTextIcon,
-  paperclip: PaperclipIcon,
-  pr: GitPullRequestIcon,
-  plug: PlugIcon,
-  clock: ClockIcon,
-  clipboard: ClipboardIcon,
-  hexagon: HexagonIcon,
-  'paper-plane': PaperPlaneRightIcon,
-  at: AtIcon,
-  'user-circle': UserCircleIcon,
-  lock: LockIcon,
-  alarm: AlarmIcon,
-  bell: BellIcon,
-  hourglass: HourglassIcon,
-  question: QuestionIcon,
-  squares: SquaresFourIcon,
-  buildings: BuildingsIcon,
-  tag: TagIcon,
-  grip: DotsSixVerticalIcon,
-  terminal: TerminalIcon,
-  trash: TrashIcon,
-  sun: SunIcon,
-  moon: MoonIcon,
-  monitor: MonitorIcon,
   dots: DotsThreeIcon,
-  smiley: SmileyIcon,
-  sparkle: SparkleIcon,
-  link: LinkIcon,
-  globe: GlobeIcon,
-  image: ImageIcon,
-  'sign-out': SignOutIcon,
-  sliders: SlidersHorizontalIcon,
-  undo: ArrowCounterClockwiseIcon,
-  list: ListIcon,
-  text: TextTIcon,
-  flag: FlagIcon,
-  warning: WarningIcon,
 } satisfies Record<string, PhosphorIcon>
 
-const drawn = ['requests', 'initiatives', 'archive', 'search'] as const
+const onTheBar = ['requests', 'initiatives', 'archive', 'search'] as const
 
-type DrawnName = (typeof drawn)[number]
+type BarName = (typeof onTheBar)[number]
 
-const isDrawn = (name: string): name is DrawnName => drawn.some((candidate) => candidate === name)
+const isOnTheBar = (name: string): name is BarName => onTheBar.some((candidate) => candidate === name)
 
-export type IconName = keyof typeof icons | DrawnName | 'google' | 'slack-logo'
+const isDrawn = (name: string): name is keyof typeof drawings => Object.hasOwn(drawings, name)
+
+export type IconName = keyof typeof icons | keyof typeof drawings | BarName | 'google' | 'slack-logo'
 
 const brands: Record<'google' | 'slack-logo', string> = {
   google:
@@ -149,7 +64,8 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
       </svg>
     )
   }
-  if (isDrawn(name)) return <BarIcon name={name} size={size} />
+  if (isOnTheBar(name)) return <BarIcon name={name} size={size} />
+  if (isDrawn(name)) return <Drawing shapes={drawings[name]} size={size} viewBox={beside} />
   const Glyph = icons[name]
   return <Glyph className="icon" size={size} weight="bold" aria-hidden="true" />
 }
