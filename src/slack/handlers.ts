@@ -1,5 +1,6 @@
 import { fileDetail } from '../agents/attachments.js'
 import { intakeTriageApplies, triageIntake } from '../agents/triage.js'
+import { managesBoard } from '../domain/access.js'
 import { findApproval, rememberApprovalCard } from '../domain/approvals.js'
 import {
   boardsWithDirectMessages,
@@ -20,6 +21,7 @@ import {
 import {
   addMessage,
   bindSlackThread,
+  changeStage,
   createRequest,
   createRequestOnce,
   type ExternalReference,
@@ -64,6 +66,12 @@ import {
   voiceFor,
 } from './text.js'
 import { writeCard } from './write-card.js'
+
+export interface SlackReactionEvent {
+  user: string
+  reaction: string
+  item: { type: string; channel?: string; ts?: string }
+}
 
 export interface PendingWork {
   track(requestId: string, work: Promise<unknown>): void
@@ -670,6 +678,24 @@ export function createHandlers(deps: HandlerDeps) {
     }
   }
 
+  async function onReaction(event: SlackReactionEvent): Promise<void> {
+    const { channel, ts, type } = event.item
+    if (type !== 'message' || !channel || !ts || event.user === deps.botUserId) return
+    try {
+      const request = findRequestBySlackThread(channel, ts)
+      const board = request && getBoard(request.boardId)
+      if (!board || !serves(board.id)) return
+      if (board.settings.rules?.closeOnReaction !== event.reaction) return
+      if (!(await isPerson(event.user))) return
+      const actorId = await ensurePerson(event.user)
+      if (!managesBoard(board, actorId)) return
+      if (getRequest(request.id)?.stage === 'done') return
+      changeStage({ requestId: request.id, stage: 'done', resolution: 'resolved', actorId, origin: 'slack' })
+    } catch (error) {
+      console.error('slack reaction handler failed', errorText(error))
+    }
+  }
+
   async function onRelayedMessage(boardId: string, event: SlackMessageEvent): Promise<void> {
     if (ignoreReason(event, undefined, { acceptBot: await isPersonReplyThroughApp(event) })) return
     try {
@@ -1063,5 +1089,5 @@ export function createHandlers(deps: HandlerDeps) {
     },
   }
 
-  return { onMessage, onRelayedMessage, onRequestEvent, notifier, ensurePerson, plainText }
+  return { onMessage, onReaction, onRelayedMessage, onRequestEvent, notifier, ensurePerson, plainText }
 }

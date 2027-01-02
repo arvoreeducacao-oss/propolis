@@ -219,6 +219,10 @@ const rules = z.object({
   stillNeededAfterDays: z.number().int().min(0).max(365).optional(),
   autoCloseNoteInThread: z.boolean().optional(),
   closeNoticeInThread: z.boolean().optional(),
+  closeOnReaction: z
+    .string()
+    .regex(/^[a-z0-9_+'-]{1,100}$/)
+    .optional(),
   approvalsInThread: z.boolean().optional(),
   slackNotices: z.boolean().optional(),
   timeZone: z.string().max(64).optional(),

@@ -27,6 +27,7 @@ import {
   PASS_ACTION,
   type PendingWork,
   RESOLVE_ACTION,
+  type SlackReactionEvent,
 } from './handlers.js'
 import { type Messages, messagesFor } from './messages.js'
 import { createSlackReactions, setSlackReactions } from './reactions.js'
@@ -223,6 +224,9 @@ async function connectBoardApp(hosted: HostedBoardApp, shared: SharedContext): P
   app.event('message', async ({ event }) => {
     await handlers.onMessage(event as unknown as SlackMessageEvent)
   })
+  app.event('reaction_added', async ({ event }) => {
+    await handlers.onReaction(event as unknown as SlackReactionEvent)
+  })
   registerRequestActions(app, { baseUrl: shared.baseUrl, messages: shared.messages })
   registerAgentStop(app, createBoltApi(app.client))
   await app.start()
@@ -258,6 +262,9 @@ export async function startSlack(config: Config, createApp: SlackAppFactory = so
   })
   app.event('message', async ({ event }) => {
     await handlers.onMessage(event as unknown as SlackMessageEvent)
+  })
+  app.event('reaction_added', async ({ event }) => {
+    await handlers.onReaction(event as unknown as SlackReactionEvent)
   })
   registerAgentStop(app, api)
   app.shortcut(GLOBAL_SHORTCUT, async ({ ack, shortcut }) => {
