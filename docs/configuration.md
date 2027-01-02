@@ -156,6 +156,41 @@ Bot scopes for this: `users:read.email` and `chat:write.customize`, on top of th
 
 Messages from bots are ignored unless the board lists the bot. Put the bot user id (`U…`) or bot id (`B…`) of a form or another app in `inputs.slackBotUserIds`, and each top-level post it makes in the board channel opens a request. Replies of bots in a thread stay ignored. When the post has blocks, the request text comes from its section, context and link button blocks, and image blocks become attachments.
 
+### Reading a Slack form
+
+A form built in Slack posts as a bot, so by default its request belongs to the bot and every answer stays in the text. Describe the form in `inputs.slackForms`, and the request opens in the name of who filled it, with its type, priority, fields and title:
+
+```json
+{
+  "inputs": {
+    "slackChannelId": "C0123456789",
+    "slackForms": [
+      {
+        "botIds": ["U0123456789"],
+        "labels": ["Request id", "Date", "Details"],
+        "requester": "Requested by",
+        "title": ["Subject", "Project"],
+        "type": "Subject",
+        "priority": { "label": "Priority", "values": { "Urgent": "high", "Normal": "medium" } },
+        "fields": { "project": "Project", "holder": "Ticket owner" }
+      }
+    ]
+  }
+}
+```
+
+| Key         | What it does                                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `botIds`    | Bot user ids or bot ids that post the form. They do not need to be in `slackBotUserIds` too, and each bot posts only one form.                                                                |
+| `labels`    | The other labels of the form, the ones no key below names. Própolis needs them to know where an answer ends.                                                |
+| `requester` | Label whose answer mentions the person who asked. Without a mention of a person, the request stays with the bot.                                            |
+| `title`     | Up to four labels whose answers make the title.                                                                                                             |
+| `type`      | Label whose answer is the name or the key of a request type. With several answers, the first one that is a type counts.                                     |
+| `priority`  | Label of the priority, and what each answer means: `high`, `medium` or `low`.                                                                               |
+| `fields`    | Board field key to label. A select field takes the name or the value of an option, a person field takes a mention, and a date field takes `YYYY-MM-DD`.     |
+
+A label counts on a line of its own in bold, with the answer below, or before a colon, with the answer after it. Case and accents do not matter, and an emoji next to an option is left out. Each label counts once, so an answer that repeats one stays whole. An answer that does not match anything never holds the request back: the field stays empty, and the text keeps the complete post.
+
 A thread reply that an app sends with a person's own token, such as a desktop client or an assistant that writes for that person, counts as a reply from the person. Própolis asks Slack (`users.info`) whether the author is a bot and keeps the answer in memory. Top-level posts sent that way still open nothing.
 
 ## Agent name in Slack

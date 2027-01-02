@@ -237,6 +237,23 @@ const rules = z.object({
   reminders: z.array(reminder).max(20).optional(),
 })
 
+const formLabel = z.string().trim().min(1).max(80)
+
+const slackForm = z.object({
+  botIds: z
+    .array(z.string().regex(/^[UWB][A-Z0-9]{2,}$/))
+    .min(1)
+    .max(10),
+  labels: z.array(formLabel).max(40).optional(),
+  requester: formLabel.optional(),
+  title: z.array(formLabel).min(1).max(4).optional(),
+  type: formLabel.optional(),
+  priority: z
+    .object({ label: formLabel, values: z.record(formLabel, z.enum(['high', 'medium', 'low'])) })
+    .optional(),
+  fields: z.record(z.string(), formLabel).optional(),
+})
+
 const access = z.object({ members: z.array(z.string().min(1).max(120)).min(1).max(100) })
 
 export const boardSettingsSchema = z
@@ -258,6 +275,7 @@ export const boardSettingsSchema = z
         .array(z.string().regex(/^[UWB][A-Z0-9]{2,}$/))
         .max(20)
         .optional(),
+      slackForms: z.array(slackForm).max(10).optional(),
       form: z.boolean().optional(),
     }),
     types: z.array(requestType).max(30),
@@ -396,6 +414,28 @@ export const boardSettingsSchema = z
       const target = settings.fields.find((field) => field.key === settings.defaultGroupBy)
       if (target?.kind !== 'select') {
         ctx.addIssue({ code: 'custom', path: ['defaultGroupBy'], message: 'must be a select field' })
+      }
+    }
+    const formBotIds = new Set<string>()
+    for (const [index, entry] of (settings.inputs.slackForms ?? []).entries()) {
+      for (const [position, botId] of entry.botIds.entries()) {
+        if (formBotIds.has(botId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['inputs', 'slackForms', index, 'botIds', position],
+            message: 'this bot already posts another form',
+          })
+        }
+        formBotIds.add(botId)
+      }
+      for (const fieldKey of Object.keys(entry.fields ?? {})) {
+        const kind = settings.fields.find((field) => field.key === fieldKey)?.kind
+        if (kind && kind !== 'list' && kind !== 'file' && kind !== 'record') continue
+        ctx.addIssue({
+          code: 'custom',
+          path: ['inputs', 'slackForms', index, 'fields', fieldKey],
+          message: kind ? `a form does not fill a ${kind} field` : 'unknown field',
+        })
       }
     }
     const intakeKeys = new Set<string>()

@@ -1,5 +1,6 @@
 import { getBoard, listBoards } from '../domain/boards.js'
 import { DATE_FORMAT_HINT, isDateValue } from '../domain/dates.js'
+import { selectValue } from '../domain/field-options.js'
 import { upsertNamedPerson } from '../domain/people.js'
 import {
   createRequest,
@@ -7,7 +8,7 @@ import {
   type ExternalReference,
   findRequestByExternalReference,
 } from '../domain/requests.js'
-import type { Board, BoardIntake, FieldDefinition, Request } from '../domain/types.js'
+import type { Board, BoardIntake, Request } from '../domain/types.js'
 import { notifier } from '../notify.js'
 import { messages } from '../rules/i18n.js'
 import { escapeSlackText, titleFromText } from '../slack/text.js'
@@ -95,16 +96,6 @@ function normalizeValue(key: string, value: unknown, issues: FieldIssue[]): stri
 
 function flatten(value: string | string[]): string {
   return Array.isArray(value) ? value.join(', ') : value
-}
-
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
-}
-
-function selectValue(definition: FieldDefinition, raw: string): string | undefined {
-  const wanted = fold(raw)
-  return definition.options?.find((option) => fold(option.value) === wanted || fold(option.label) === wanted)
-    ?.value
 }
 
 export interface ParsedIntake {
