@@ -154,7 +154,7 @@ Bot scopes for this: `users:read.email` and `chat:write.customize`, on top of th
 
 ## Posts from other apps
 
-Messages from bots are ignored unless the board lists the bot. Put the bot user id (`U…`) or bot id (`B…`) of a form or another app in `inputs.slackBotUserIds`, and each top-level post it makes in the board channel opens a request. Replies of bots in a thread stay ignored. When the post has blocks, the request text comes from its section, context and link button blocks, and image blocks become attachments.
+Messages from bots are ignored unless the board lists the bot. Put the bot user id (`U…`) or bot id (`B…`) of a form or another app in `inputs.slackBotUserIds`, and each top-level post it makes in the board channel opens a request. Replies of bots in a thread stay ignored. A form of the Slack workflow builder posts with a bot id and no user id: Própolis asks Slack (`bots.info`) which user the bot is, so either id works in the settings. When the post has blocks, the request text comes from its section, context and link button blocks, and image blocks become attachments.
 
 ### Reading a Slack form
 

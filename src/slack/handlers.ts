@@ -186,6 +186,7 @@ export function createHandlers(deps: HandlerDeps) {
   const pending = deps.pending ?? createPendingWork()
   const redirecting = new Set<string>()
   const personLookups = new Map<string, Promise<boolean>>()
+  const botAuthors = new Map<string, Promise<string | undefined>>()
 
   function serves(boardId: string): boolean {
     return deps.boards ? deps.boards.includes(boardId) : !deps.hostedBoards?.has(boardId)
@@ -649,6 +650,24 @@ export function createHandlers(deps: HandlerDeps) {
     return lookup
   }
 
+  function authorOfBot(botId: string): Promise<string | undefined> {
+    const known = botAuthors.get(botId)
+    if (known) return known
+    const lookup = Promise.resolve(api.userIdOfBot?.(botId)).catch((error) => {
+      botAuthors.delete(botId)
+      console.error('could not tell the user of a bot', errorText(error))
+      return undefined
+    })
+    botAuthors.set(botId, lookup)
+    return lookup
+  }
+
+  async function withAuthor(event: SlackMessageEvent): Promise<SlackMessageEvent> {
+    if (event.user || !event.bot_id || !findBoardBySlackChannel(event.channel)) return event
+    const user = await authorOfBot(event.bot_id)
+    return user ? { ...event, user } : event
+  }
+
   async function isPersonReplyThroughApp(event: SlackMessageEvent): Promise<boolean> {
     return isAppReply(event) && (await isPerson(event.user as string))
   }
@@ -661,7 +680,8 @@ export function createHandlers(deps: HandlerDeps) {
     )
   }
 
-  async function onMessage(event: SlackMessageEvent): Promise<void> {
+  async function onMessage(received: SlackMessageEvent): Promise<void> {
+    const event = await withAuthor(received)
     if (
       ignoreReason(event, deps.botUserId, {
         acceptBot: acceptsBotPost(event) || (await isPersonReplyThroughApp(event)),

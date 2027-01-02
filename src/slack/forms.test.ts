@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { openTestDatabase } from '../db/test-database.js'
 import { createBoard } from '../domain/boards.js'
 import { clearRequestEventListeners } from '../domain/events.js'
@@ -12,6 +12,7 @@ import { messagesFor } from './messages.js'
 
 const CHANNEL = 'C0000000001'
 const FORM_BOT = 'U0000000005'
+const FORM_BOT_ID = 'B0000000005'
 
 const form: SlackForm = {
   botIds: [FORM_BOT],
@@ -72,7 +73,7 @@ function post(overrides: Record<string, string> = {}, details = 'Please refund t
   ].join('\n')
 }
 
-function setup() {
+function setup(userIdOfBot?: SlackApi['userIdOfBot']) {
   const posts: PostInput[] = []
   const api: SlackApi = {
     async postMessage(input) {
@@ -85,6 +86,7 @@ function setup() {
     async fetchProfile(userId) {
       return { name: `User ${userId}`, ...(userId === FORM_BOT ? { isBot: true } : {}) }
     },
+    userIdOfBot,
     async permalink() {
       return 'https://slack.example.com'
     },
@@ -109,7 +111,7 @@ function setup() {
       ts,
       channel: CHANNEL,
       user: FORM_BOT,
-      bot_id: 'B0000000005',
+      bot_id: FORM_BOT_ID,
       text,
       ...more,
     })
@@ -179,6 +181,32 @@ describe('requests of a Slack form', () => {
   it('does not open a request in the name of a bot that the form mentions', async () => {
     const request = await setup()(post({ 'Requested by': '<@U0000000005>' }))
     expect(request?.requesterId).toBe(`slack:${FORM_BOT}`)
+  })
+
+  it('reads a form of the workflow builder, which posts with a bot id and no user', async () => {
+    const userIdOfBot = vi.fn(async (botId: string) => (botId === FORM_BOT_ID ? FORM_BOT : undefined))
+    const send = setup(userIdOfBot)
+    const workflow = { user: undefined, username: 'Finance requests' }
+    const first = await send(post(), { ...workflow, subtype: 'bot_message' })
+    expect(first).toMatchObject({ title: 'Refund · 1234', type: 'refund', requesterId: 'slack:U0000000001' })
+    const second = await send(post({ 'Requested by': 'someone' }), workflow)
+    expect(second?.requesterId).toBe(`slack:${FORM_BOT}`)
+    expect(userIdOfBot).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps ignoring a bot without a user that the board does not list, and asks again after a failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const userIdOfBot = vi
+      .fn<(botId: string) => Promise<string | undefined>>()
+      .mockResolvedValueOnce('U0000000006')
+      .mockRejectedValueOnce(new Error('ratelimited'))
+      .mockResolvedValueOnce(FORM_BOT)
+    const send = setup(userIdOfBot)
+    const workflow = { user: undefined, subtype: 'bot_message' }
+    expect(await send(post(), { ...workflow, bot_id: 'B0000000006' })).toBeUndefined()
+    expect(await send(post(), workflow)).toBeUndefined()
+    expect(await send(post(), workflow)).toMatchObject({ requesterId: 'slack:U0000000001' })
+    vi.mocked(console.error).mockRestore()
   })
 
   it('takes the first answer that is a type of the board', async () => {
