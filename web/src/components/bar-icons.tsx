@@ -1,10 +1,10 @@
-interface IconPath {
+export interface IconPath {
   d: string
   line?: number
 }
 
-const line = (d: string, width = 2): IconPath => ({ d, line: width })
-const shape = (d: string): IconPath => ({ d })
+export const line = (d: string, width = 2): IconPath => ({ d, line: width })
+export const shape = (d: string): IconPath => ({ d })
 
 const paths = {
   requests: [
@@ -69,19 +69,12 @@ export function barIconText(name: BarIconName): string {
   return `<svg viewBox="0 0 24 24" fill="none">${paths[name].map(pathText).join('')}</svg>`
 }
 
-const besideText = '1 1 22 22'
+export const beside = '1 1 22 22'
 
-export function BarIcon({ name, size }: { name: BarIconName; size?: number }) {
+export function Drawing({ shapes, size, viewBox }: { shapes: IconPath[]; size: number; viewBox: string }) {
   return (
-    <svg
-      className="icon"
-      width={size ?? 24}
-      height={size ?? 24}
-      viewBox={size ? besideText : '0 0 24 24'}
-      fill="none"
-      aria-hidden="true"
-    >
-      {paths[name].map(({ d, line: width }) =>
+    <svg className="icon" width={size} height={size} viewBox={viewBox} fill="none" aria-hidden="true">
+      {shapes.map(({ d, line: width }) =>
         width ? (
           <path
             key={d}
@@ -97,4 +90,8 @@ export function BarIcon({ name, size }: { name: BarIconName; size?: number }) {
       )}
     </svg>
   )
+}
+
+export function BarIcon({ name, size }: { name: BarIconName; size?: number }) {
+  return <Drawing shapes={paths[name]} size={size ?? 24} viewBox={size ? beside : '0 0 24 24'} />
 }
