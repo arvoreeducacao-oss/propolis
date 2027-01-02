@@ -179,6 +179,7 @@ export interface BoardRules {
   stillNeededAfterDays?: number
   autoCloseNoteInThread?: boolean
   closeNoticeInThread?: boolean
+  closeOnReaction?: string
   approvalsInThread?: boolean
   slackNotices?: boolean
   timeZone?: string

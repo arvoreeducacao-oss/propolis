@@ -311,6 +311,14 @@ Set `rules.slackNotices` to `false` on a board whose channel should only see the
 
 On such a board, set `rules.autoCloseNoteInThread` to `true` to still post the auto-close note, so the requester knows the request closed for lack of an answer. The warning before it stays internal.
 
+## Close with a reaction
+
+Set `rules.closeOnReaction` to the name of an emoji, such as `white_check_mark`, and that reaction on the message that opened the request closes it as resolved. The switch in the board settings uses ✅.
+
+- Only the reaction of a person counts, never the one of a bot. On a [restricted board](#restricted-boards), only the reaction of a member counts, so a requester who is not a member cannot close the request.
+- A reaction on a reply does nothing, and taking the reaction back does not open the request again.
+- The Slack app that serves the board needs the scope `reactions:read` and the event `reaction_added`. A reaction made while Própolis is off is not read later.
+
 ## Channels and people in the settings
 
 The board settings list the Slack channels the bot can see (`conversations.list`, cached for five minutes) and search people from the workspace (`users.list`, cached for ten minutes). Names and photos of people the board only knows by Slack id are fetched with `users.info` and stored, at start and whenever the settings show someone without a name.

@@ -27,7 +27,7 @@ Create a Slack app in your workspace and set it up like this:
 
 1. Turn on Socket Mode, and create an app-level token with the scope `connections:write`. It is `SLACK_APP_TOKEN`.
 2. Add the bot scopes below, install the app, and copy its bot token to `SLACK_BOT_TOKEN`.
-3. Subscribe the bot to the events `message.channels`, `message.groups` and `message.im`.
+3. Subscribe the bot to the events `message.channels`, `message.groups` and `message.im`, and to `reaction_added` for the boards that [close with a reaction](configuration.md#close-with-a-reaction).
 4. Turn on Interactivity, for the buttons and the form.
 5. Invite the bot to the channel of each board, and choose that channel in the board settings.
 
@@ -41,6 +41,7 @@ Create a Slack app in your workspace and set it up like this:
 | `users:read`, `users:read.email` | Names, photos and matching a Google account to the Slack person |
 | `files:read`, `files:write` | Files in both directions |
 | `reactions:write` | Reactions made on the board |
+| `reactions:read` | Closing a request [with a reaction](configuration.md#close-with-a-reaction) |
 | `commands` | The [shortcuts and the slash command](configuration.md#new-request-from-slack) |
 
 To show the agent at work in the thread, with a stop button, see [A board with its own Slack app](configuration.md#a-board-with-its-own-slack-app).

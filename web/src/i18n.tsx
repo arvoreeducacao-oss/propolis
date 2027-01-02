@@ -426,6 +426,8 @@ const en = {
   'settings.rules.timeZoneDefault': 'Server default',
   'settings.rules.closeNotice': 'Tells the thread when it closes',
   'settings.rules.closeNoticeText': 'Turn it off when the board agent already says what happened',
+  'settings.rules.closeOnReaction': 'Closes with a ✅ in Slack',
+  'settings.rules.closeOnReactionText': 'A ✅ from the team on the message that opened the request closes it',
   'settings.rules.approvalsInThread': 'Asks for approvals in the thread',
   'settings.rules.approvalsInThreadText':
     'The approval card goes to the request thread and mentions the owner, instead of a direct message. Only the owner can decide',
@@ -1093,6 +1095,8 @@ const pt: Record<MessageKey, string> = {
   'settings.rules.timeZoneDefault': 'Padrão do servidor',
   'settings.rules.closeNotice': 'Avisa na conversa quando fecha',
   'settings.rules.closeNoticeText': 'Desligue quando o agente do quadro já conta o que aconteceu',
+  'settings.rules.closeOnReaction': 'Fecha com um ✅ no Slack',
+  'settings.rules.closeOnReactionText': 'Um ✅ do time na mensagem que abriu o pedido fecha o pedido',
   'settings.rules.approvalsInThread': 'Pede aprovação na conversa',
   'settings.rules.approvalsInThreadText':
     'O cartão de aprovação vai para a conversa do pedido e marca o dono, em vez da mensagem direta. Só o dono decide',

@@ -387,6 +387,14 @@ export function RulesSection({
       </RuleRow>
       <RuleRow
         icon="check-circle"
+        title={t('settings.rules.closeOnReaction')}
+        enabled={Boolean(rules.closeOnReaction)}
+        onToggle={(next) => onChange({ closeOnReaction: next ? 'white_check_mark' : undefined })}
+      >
+        {t('settings.rules.closeOnReactionText')}
+      </RuleRow>
+      <RuleRow
+        icon="check-circle"
         title={t('settings.rules.approvalsInThread')}
         enabled={rules.approvalsInThread === true}
         onToggle={(next) => onChange({ approvalsInThread: next || undefined })}
