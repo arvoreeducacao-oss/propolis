@@ -3,6 +3,7 @@ import { agentEndpointIssue } from '../agents/endpoint-guard.js'
 import { MAX_LIST_ITEMS } from '../domain/field-rules.js'
 import { RESOLUTIONS, STAGES, WRITE_METHODS } from '../domain/types.js'
 import { isSecretEnvName, SECRET_ENV_PREFIXES, type SecretEnvKind } from '../secret-env.js'
+import { replyWords } from '../slack/text.js'
 import { headerNameIssue, writesTargetIssue } from '../writes/calls.js'
 
 const envName = (kind: SecretEnvKind) =>
@@ -243,11 +244,22 @@ const rules = z.object({
 
 const formLabel = z.string().trim().min(1).max(80)
 
+const slackBotIds = z
+  .array(z.string().regex(/^[UWB][A-Z0-9]{2,}$/))
+  .min(1)
+  .max(10)
+
+const slackCloseReply = z.object({
+  botIds: slackBotIds,
+  text: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((text) => replyWords(text).length > 0, 'must have words besides emoji'),
+})
+
 const slackForm = z.object({
-  botIds: z
-    .array(z.string().regex(/^[UWB][A-Z0-9]{2,}$/))
-    .min(1)
-    .max(10),
+  botIds: slackBotIds,
   labels: z.array(formLabel).max(40).optional(),
   requester: formLabel.optional(),
   title: z.array(formLabel).min(1).max(4).optional(),
@@ -280,6 +292,7 @@ export const boardSettingsSchema = z
         .max(20)
         .optional(),
       slackForms: z.array(slackForm).max(10).optional(),
+      slackCloseReply: slackCloseReply.optional(),
       form: z.boolean().optional(),
     }),
     types: z.array(requestType).max(30),

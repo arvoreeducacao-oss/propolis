@@ -2,7 +2,13 @@ import { isDateValue } from '../domain/dates.js'
 import { fold, selectValue } from '../domain/field-options.js'
 import { fieldApplies, MAX_FIELD_LENGTH } from '../domain/field-rules.js'
 import type { Board, Priority, SlackForm } from '../domain/types.js'
-import { extractMentionIds, isAcceptedBotPost, type SlackMessageEvent, titleFromText } from './text.js'
+import {
+  EMOJI_NAME,
+  extractMentionIds,
+  isAcceptedBotPost,
+  type SlackMessageEvent,
+  titleFromText,
+} from './text.js'
 
 export type FormValues = ReadonlyMap<string, string>
 
@@ -17,8 +23,6 @@ export interface FormResolvers {
   personId(slackUserId: string): Promise<string>
   plainText(text: string): Promise<string>
 }
-
-const EMOJI = /:[a-z0-9_+'-]+:/gi
 
 export function slackFormOf(board: Board | undefined, event: SlackMessageEvent): SlackForm | undefined {
   return board?.settings.inputs.slackForms?.find((form) => isAcceptedBotPost(event, form.botIds))
@@ -70,7 +74,7 @@ export function readForm(form: SlackForm, text: string): FormValues {
 }
 
 function choice(raw: string): string {
-  return raw.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim()
+  return raw.replace(EMOJI_NAME, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function typeOf(board: Board, raw: string | undefined): string | undefined {

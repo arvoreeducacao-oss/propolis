@@ -93,6 +93,11 @@ export interface SlackForm {
   fields?: Record<string, string>
 }
 
+export interface SlackCloseReply {
+  botIds: string[]
+  text: string
+}
+
 export interface BoardInputs {
   slackChannelId?: string
   slackApp?: BoardSlackApp
@@ -101,6 +106,7 @@ export interface BoardInputs {
   slackThreadReplies?: boolean
   slackBotUserIds?: string[]
   slackForms?: SlackForm[]
+  slackCloseReply?: SlackCloseReply
   form?: boolean
 }
 

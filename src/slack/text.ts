@@ -1,6 +1,8 @@
-import type { Request, Voice } from '../domain/types.js'
+import { fold } from '../domain/field-options.js'
+import type { Request, SlackCloseReply, Voice } from '../domain/types.js'
 
 export const MAX_TITLE_LENGTH = 80
+export const EMOJI_NAME = /:[a-z0-9_+'-]+:/gi
 
 export interface SlackFile {
   id?: string
@@ -221,10 +223,26 @@ export function blockImages(blocks: SlackBlock[] | undefined): { name: string; u
     .map((block) => ({ name: block.alt_text || 'image', url: block.image_url as string }))
 }
 
-export function isAcceptedBotPost(event: SlackMessageEvent, acceptedBots: readonly string[]): boolean {
-  if (isThreadReply(event)) return false
+export function replyWords(text: string): string {
+  const words = text
+    .replace(EMOJI_NAME, ' ')
+    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[*_~]/gu, ' ')
+    .replace(/\s+/g, ' ')
+  return fold(words)
+}
+
+function isPostOf(event: SlackMessageEvent, bots: readonly string[]): boolean {
   if (!event.bot_id && event.subtype !== 'bot_message') return false
-  return [event.user, event.bot_id].some((id) => id !== undefined && acceptedBots.includes(id))
+  return [event.user, event.bot_id].some((id) => id !== undefined && bots.includes(id))
+}
+
+export function isAcceptedBotPost(event: SlackMessageEvent, acceptedBots: readonly string[]): boolean {
+  return !isThreadReply(event) && isPostOf(event, acceptedBots)
+}
+
+export function isCloseReply(event: SlackMessageEvent, closing: SlackCloseReply | undefined): boolean {
+  if (!closing || !isThreadReply(event) || !isPostOf(event, closing.botIds)) return false
+  return replyWords(event.text ?? '') === replyWords(closing.text)
 }
 
 export function isAppReply(event: SlackMessageEvent): boolean {

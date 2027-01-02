@@ -53,6 +53,7 @@ import {
   ignoreReason,
   isAcceptedBotPost,
   isAppReply,
+  isCloseReply,
   isEmailFile,
   isEmailPost,
   isThreadReply,
@@ -680,8 +681,27 @@ export function createHandlers(deps: HandlerDeps) {
     )
   }
 
+  async function closeOnBotReply(event: SlackMessageEvent): Promise<boolean> {
+    if (!isThreadReply(event)) return false
+    const request = findRequestBySlackThread(event.channel, event.thread_ts as string)
+    const board = request && getBoard(request.boardId)
+    if (!board || !serves(board.id) || !isCloseReply(event, board.settings.inputs.slackCloseReply))
+      return false
+    await pending.wait(request.id)
+    const actorId = event.user ? await ensurePerson(event.user) : undefined
+    if (getRequest(request.id)?.stage !== 'done')
+      changeStage({ requestId: request.id, stage: 'done', resolution: 'resolved', actorId, origin: 'slack' })
+    return true
+  }
+
   async function onMessage(received: SlackMessageEvent): Promise<void> {
     const event = await withAuthor(received)
+    try {
+      if (await closeOnBotReply(event)) return
+    } catch (error) {
+      console.error('slack close reply handler failed', errorText(error))
+      return
+    }
     if (
       ignoreReason(event, deps.botUserId, {
         acceptBot: acceptsBotPost(event) || (await isPersonReplyThroughApp(event)),

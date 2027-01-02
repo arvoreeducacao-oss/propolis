@@ -154,7 +154,7 @@ Bot scopes for this: `users:read.email` and `chat:write.customize`, on top of th
 
 ## Posts from other apps
 
-Messages from bots are ignored unless the board lists the bot. Put the bot user id (`U…`) or bot id (`B…`) of a form or another app in `inputs.slackBotUserIds`, and each top-level post it makes in the board channel opens a request. Replies of bots in a thread stay ignored. A form of the Slack workflow builder posts with a bot id and no user id: Própolis asks Slack (`bots.info`) which user the bot is, so either id works in the settings. When the post has blocks, the request text comes from its section, context and link button blocks, and image blocks become attachments.
+Messages from bots are ignored unless the board lists the bot. Put the bot user id (`U…`) or bot id (`B…`) of a form or another app in `inputs.slackBotUserIds`, and each top-level post it makes in the board channel opens a request. Replies of bots in a thread stay ignored, except the one that [closes the request](#close-with-the-reply-of-a-bot). A form of the Slack workflow builder posts with a bot id and no user id: Própolis asks Slack (`bots.info`) which user the bot is, so either id works in the settings. When the post has blocks, the request text comes from its section, context and link button blocks, and image blocks become attachments.
 
 ### Reading a Slack form
 
@@ -318,6 +318,20 @@ Set `rules.closeOnReaction` to the name of an emoji, such as `white_check_mark`,
 - Only the reaction of a person counts, never the one of a bot. On a [restricted board](#restricted-boards), only the reaction of a member counts, so a requester who is not a member cannot close the request.
 - A reaction on a reply does nothing, and taking the reaction back does not open the request again.
 - The Slack app that serves the board needs the scope `reactions:read` and the event `reaction_added`. A reaction made while Própolis is off is not read later.
+
+## Close with the reply of a bot
+
+When the team closes a request in another tool, and that tool says so in the Slack thread, name the bot and its text in `inputs.slackCloseReply`, and that reply closes the request as resolved:
+
+```json
+{ "inputs": { "slackCloseReply": { "botIds": ["B0123456789"], "text": "Ticket closed" } } }
+```
+
+- `botIds` takes bot user ids (`U…`) or bot ids (`B…`). The reply of a person, or of a bot that is not in the list, never closes the request.
+- The whole reply must be that text. Case, accents, bold and emoji do not matter.
+- The change shows the bot as its author, and the reply is not added to the conversation. A request that is already closed stays as it is.
+- On a [restricted board](#restricted-boards) the bot does not need to be a member, because only members can name it in the settings.
+- A reply posted while Própolis is off is not read later.
 
 ## Channels and people in the settings
 
