@@ -52,6 +52,7 @@ const paths = {
       'M4.2 10.4h15.6v5a5.4 5.4 0 0 1-5.4 5.4H9.6a5.4 5.4 0 0 1-5.4-5.4zM9.9 12.7h4.2a1 1 0 0 1 0 2h-4.2a1 1 0 0 1 0 -2z',
     ),
   ],
+  search: [line('M10.9 4a6.9 6.9 0 1 0 0 13.8a6.9 6.9 0 0 0 0-13.8z'), line('M16.2 16.2l4 4', 2.4)],
   new: [line('M12 4.6v14.8M4.6 12h14.8', 2.3)],
 }
 
@@ -68,9 +69,18 @@ export function barIconText(name: BarIconName): string {
   return `<svg viewBox="0 0 24 24" fill="none">${paths[name].map(pathText).join('')}</svg>`
 }
 
-export function BarIcon({ name }: { name: BarIconName }) {
+const besideText = '1 1 22 22'
+
+export function BarIcon({ name, size }: { name: BarIconName; size?: number }) {
   return (
-    <svg className="icon" width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg
+      className="icon"
+      width={size ?? 24}
+      height={size ?? 24}
+      viewBox={size ? besideText : '0 0 24 24'}
+      fill="none"
+      aria-hidden="true"
+    >
       {paths[name].map(({ d, line: width }) =>
         width ? (
           <path

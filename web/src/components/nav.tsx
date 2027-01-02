@@ -28,7 +28,7 @@ export function Nav() {
         <kbd>C</kbd>
       </Link>
       <Link to="/mine" className={`nav-item ${path === '/mine' ? 'active' : ''}`}>
-        <Icon name="user" size={17} />
+        <Icon name="requests" size={17} />
         {t('nav.mine')}
         {boards && boards.mine > 0 ? <span className="nav-count hot">{boards.mine}</span> : null}
       </Link>
@@ -40,7 +40,7 @@ export function Nav() {
         to="/initiatives"
         className={`nav-item ${path === '/initiatives' || path.startsWith('/initiatives/') ? 'active' : ''}`}
       >
-        <Icon name="calendar" size={17} />
+        <Icon name="initiatives" size={17} />
         {t('nav.initiatives')}
       </Link>
       <div className="nav-heading">{t('nav.boards')}</div>

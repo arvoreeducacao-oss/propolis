@@ -1,6 +1,5 @@
 import {
   AlarmIcon,
-  ArchiveIcon,
   ArrowBendDownRightIcon,
   ArrowBendUpRightIcon,
   ArrowCounterClockwiseIcon,
@@ -33,7 +32,6 @@ import {
   LinkIcon,
   ListIcon,
   LockIcon,
-  MagnifyingGlassIcon,
   MonitorIcon,
   MoonIcon,
   PaperclipIcon,
@@ -59,11 +57,11 @@ import {
   WarningIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { BarIcon } from './bar-icons.js'
 
 const icons = {
   plus: PlusIcon,
   user: UserIcon,
-  archive: ArchiveIcon,
   calendar: CalendarIcon,
   hash: HashIcon,
   slack: HashIcon,
@@ -72,7 +70,6 @@ const icons = {
   'caret-down': CaretDownIcon,
   'caret-up': CaretUpIcon,
   gear: GearIcon,
-  search: MagnifyingGlassIcon,
   rows: RowsIcon,
   robot: RobotIcon,
   chat: ChatCircleIcon,
@@ -122,7 +119,13 @@ const icons = {
   warning: WarningIcon,
 } satisfies Record<string, PhosphorIcon>
 
-export type IconName = keyof typeof icons | 'google' | 'slack-logo'
+const drawn = ['requests', 'initiatives', 'archive', 'search'] as const
+
+type DrawnName = (typeof drawn)[number]
+
+const isDrawn = (name: string): name is DrawnName => drawn.some((candidate) => candidate === name)
+
+export type IconName = keyof typeof icons | DrawnName | 'google' | 'slack-logo'
 
 const brands: Record<'google' | 'slack-logo', string> = {
   google:
@@ -146,6 +149,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
       </svg>
     )
   }
+  if (isDrawn(name)) return <BarIcon name={name} size={size} />
   const Glyph = icons[name]
   return <Glyph className="icon" size={size} weight="bold" aria-hidden="true" />
 }

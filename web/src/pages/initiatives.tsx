@@ -93,7 +93,7 @@ export function InitiativesIndex() {
       <InitiativesBar onNew={() => setCreating(true)} />
       <div className="board-empty">
         <EmptyState
-          icon="calendar"
+          icon="initiatives"
           title={t('init.emptyTitle')}
           actions={
             <button
