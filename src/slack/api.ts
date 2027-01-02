@@ -67,6 +67,7 @@ export interface SlackApi {
   listChannels?(): Promise<SlackChannel[]>
   listMembers?(): Promise<SlackMember[]>
   botUserId?(token?: string): Promise<string | undefined>
+  userIdOfBot?(botId: string): Promise<string | undefined>
   threadReactions?(channel: string, threadTs: string, token?: string): Promise<ThreadReactions[]>
   setReaction?(input: {
     channel: string
@@ -127,6 +128,10 @@ export function createBoltApi(client: App['client']): SlackApi {
     async botUserId(token) {
       const response = await client.auth.test(token ? { token } : {})
       return response.user_id
+    },
+    async userIdOfBot(botId) {
+      const response = await client.bots.info({ bot: botId })
+      return response.bot?.user_id
     },
     async threadReactions(channel, threadTs, token) {
       const found: ThreadReactions[] = []

@@ -17,3 +17,15 @@ describe('slack profile', () => {
     expect(await apiFor(undefined).fetchProfile('U3')).toBeUndefined()
   })
 })
+
+describe('slack bots', () => {
+  it('tells the user of a bot, when Slack has one', async () => {
+    const info = async ({ bot }: { bot: string }) => ({
+      ok: true,
+      bot: bot === 'B1' ? { id: 'B1', user_id: 'U1' } : { id: bot },
+    })
+    const api = createBoltApi({ bots: { info } } as never)
+    expect(await api.userIdOfBot?.('B1')).toBe('U1')
+    expect(await api.userIdOfBot?.('B2')).toBeUndefined()
+  })
+})
