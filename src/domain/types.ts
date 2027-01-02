@@ -83,6 +83,16 @@ export interface BoardSlackApp {
   appTokenEnv?: string
 }
 
+export interface SlackForm {
+  botIds: string[]
+  labels?: string[]
+  requester?: string
+  title?: string[]
+  type?: string
+  priority?: { label: string; values: Record<string, Priority> }
+  fields?: Record<string, string>
+}
+
 export interface BoardInputs {
   slackChannelId?: string
   slackApp?: BoardSlackApp
@@ -90,6 +100,7 @@ export interface BoardInputs {
   slackDirectMessagesInChannel?: boolean
   slackThreadReplies?: boolean
   slackBotUserIds?: string[]
+  slackForms?: SlackForm[]
   form?: boolean
 }
 

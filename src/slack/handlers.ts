@@ -37,6 +37,7 @@ import { approvalCard, decisionTime } from './approval-card.js'
 import { boardBotToken } from './board-app.js'
 import { cardImages, requestCard } from './card.js'
 import { slackDirectory } from './directory.js'
+import { acceptedBotIds, formRequest, formRequester, readForm, slackFormOf } from './forms.js'
 import type { Messages } from './messages.js'
 import {
   blockImages,
@@ -439,8 +440,19 @@ export function createHandlers(deps: HandlerDeps) {
       return
     }
     const token = boardBotToken(boardId)
-    const requesterId = await ensurePerson(event.user as string)
-    const text = await plainText(blocksText(event.blocks) || event.text || '')
+    const rawText = blocksText(event.blocks) || event.text || ''
+    const board = getBoard(boardId)
+    const form = source === 'channel' && !thread ? slackFormOf(board, event) : undefined
+    const values = form && readForm(form, rawText)
+    const filledBy = form && values && formRequester(form, values)
+    const requesterId = await ensurePerson(
+      filledBy && (await isPerson(filledBy)) ? filledBy : (event.user as string),
+    )
+    const filled =
+      board && form && values
+        ? await formRequest(board, form, values, { personId: ensurePerson, plainText })
+        : undefined
+    const text = await plainText(rawText)
     const resolved = await resolveFiles(event, boardId)
     const files = toAttachments(resolved.files, event)
     const description = [
@@ -460,8 +472,11 @@ export function createHandlers(deps: HandlerDeps) {
     }
     const request = createRequest({
       boardId,
-      title: titleFromText(thread?.rootText || text, messages.untitled),
+      title: filled?.title ?? titleFromText(thread?.rootText || text, messages.untitled),
       description,
+      type: filled?.type,
+      priority: filled?.priority,
+      fields: filled?.fields,
       requesterId,
       slack: { channel: event.channel, threadTs, source },
       attachments: files,
@@ -607,7 +622,7 @@ export function createHandlers(deps: HandlerDeps) {
   }
 
   function acceptsBotPost(event: SlackMessageEvent): boolean {
-    const accepted = findBoardBySlackChannel(event.channel)?.settings.inputs.slackBotUserIds ?? []
+    const accepted = acceptedBotIds(findBoardBySlackChannel(event.channel))
     return accepted.length > 0 && isAcceptedBotPost(event, accepted)
   }
 
