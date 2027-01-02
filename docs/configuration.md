@@ -181,7 +181,7 @@ A form built in Slack posts as a bot, so by default its request belongs to the b
 
 | Key         | What it does                                                                                                                                                |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `botIds`    | Bot user ids or bot ids that post the form. They do not need to be in `slackBotUserIds` too.                                                                |
+| `botIds`    | Bot user ids or bot ids that post the form. They do not need to be in `slackBotUserIds` too, and each bot posts only one form.                                                                |
 | `labels`    | The other labels of the form, the ones no key below names. Própolis needs them to know where an answer ends.                                                |
 | `requester` | Label whose answer mentions the person who asked. Without a mention of a person, the request stays with the bot.                                            |
 | `title`     | Up to four labels whose answers make the title.                                                                                                             |

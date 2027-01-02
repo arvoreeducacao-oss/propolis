@@ -416,7 +416,18 @@ export const boardSettingsSchema = z
         ctx.addIssue({ code: 'custom', path: ['defaultGroupBy'], message: 'must be a select field' })
       }
     }
+    const formBotIds = new Set<string>()
     for (const [index, entry] of (settings.inputs.slackForms ?? []).entries()) {
+      for (const [position, botId] of entry.botIds.entries()) {
+        if (formBotIds.has(botId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['inputs', 'slackForms', index, 'botIds', position],
+            message: 'this bot already posts another form',
+          })
+        }
+        formBotIds.add(botId)
+      }
       for (const fieldKey of Object.keys(entry.fields ?? {})) {
         const kind = settings.fields.find((field) => field.key === fieldKey)?.kind
         if (kind && kind !== 'list' && kind !== 'file' && kind !== 'record') continue

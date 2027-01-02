@@ -212,6 +212,16 @@ describe('the settings of a Slack form', () => {
       inputs: { slackChannelId: CHANNEL, slackForms: [{ ...form, fields }] },
     })
 
+  it('refuses two forms posted by the same bot', () => {
+    const both = (second: string) =>
+      boardSettingsSchema.safeParse({
+        ...settings,
+        inputs: { slackChannelId: CHANNEL, slackForms: [form, { ...form, botIds: [second] }] },
+      }).success
+    expect(both(FORM_BOT)).toBe(false)
+    expect(both('U0000000006')).toBe(true)
+  })
+
   it('takes a form that fills fields of the board', () => {
     expect(withFields({ project: 'Project' }).success).toBe(true)
   })
