@@ -19,7 +19,7 @@ const form: SlackForm = {
   requester: 'Requested by',
   title: ['Subject', 'Project'],
   type: 'Subject',
-  priority: { label: 'Priority', values: { High: 'high', Médium: 'medium', Low: 'low' } },
+  priority: { label: 'Priority', values: { High: 'high', Moderate: 'medium', Low: 'low' } },
   fields: { project: 'Project', holder: 'Ticket owner', kind: 'Kind' },
 }
 
@@ -135,10 +135,10 @@ describe('readForm', () => {
   })
 
   it('reads a form with every label before a colon, bold or not, in any case and accent', () => {
-    const inline: SlackForm = { botIds: [FORM_BOT], requester: 'Sent by', fields: { a: 'Descrição' } }
-    const values = readForm(inline, '*Sent by:* <@U0000000001>\nDESCRICAO: first line\nsecond line')
+    const inline: SlackForm = { botIds: [FORM_BOT], requester: 'Sent by', fields: { a: 'Résumé' } }
+    const values = readForm(inline, '*Sent by:* <@U0000000001>\nRESUME: first line\nsecond line')
     expect(values.get('Sent by')).toBe('<@U0000000001>')
-    expect(values.get('Descrição')).toBe('first line\nsecond line')
+    expect(values.get('Résumé')).toBe('first line\nsecond line')
   })
 })
 
