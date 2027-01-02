@@ -226,7 +226,7 @@ export function blockImages(blocks: SlackBlock[] | undefined): { name: string; u
 export function replyWords(text: string): string {
   const words = text
     .replace(EMOJI_NAME, ' ')
-    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[*_~]/gu, ' ')
+    .replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\uFE0F|\u200D|[*_~]/gu, ' ')
     .replace(/\s+/g, ' ')
   return fold(words)
 }

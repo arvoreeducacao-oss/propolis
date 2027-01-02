@@ -100,7 +100,7 @@ describe('close with the reply of a bot', () => {
   it('reads the reply in any case, accent, bold or emoji, by the bot id too', async () => {
     const board = setup({ slackCloseReply: { botIds: ['B0000000007'], text: 'Concluído ✅' } })
     await board.open()
-    await board.reply({ bot_id: 'B0000000007', text: '*CONCLUIDO* :tada:' })
+    await board.reply({ bot_id: 'B0000000007', text: '*CONCLUIDO* :tada: \u{1F44D}\u{1F3FD} \u{1F1E7}\u{1F1F7}' })
     expect(board.request()?.stage).toBe('done')
   })
 
